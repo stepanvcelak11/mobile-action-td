@@ -29,8 +29,8 @@ export const TURRETS = {
   cryo: {
     name: 'Cryo Lance', rarity: 'common', cost: 150, unlockTP: 2, color: '#8fe3ff',
     desc: 'Ice shards that slow enemies. Upgrades freeze and shatter.',
-    range: 10, interval: 1.0, damage: 11, shots: 1, speed: 45, kind: 'shard', slow: 0.45,
-    manual: { interval: 0.35, damage: 15, heat: 8, speed: 90 }, fov: 75,
+    range: 10, interval: 1.0, damage: 13.2, shots: 1, speed: 45, kind: 'shard', slow: 0.45,
+    manual: { interval: 0.35, damage: 16.5, heat: 8, speed: 90 }, fov: 75,
   },
   flame: {
     name: 'Flamethrower', rarity: 'common', cost: 160, unlockTP: 3, color: '#ff7a1a',
@@ -77,8 +77,8 @@ export const TURRETS = {
   venom: {
     name: 'Venom Sprayer', rarity: 'rare', cost: 160, unlockTP: 4, color: '#7fe04a',
     desc: 'Toxic globs: poison damage over time plus a slow. Stack it on tough enemies.',
-    range: 10, interval: 0.9, damage: 8, shots: 1, speed: 40, kind: 'venom', burn: 11, slow: 0.25,
-    manual: { interval: 0.3, damage: 7, heat: 7, speed: 70 }, fov: 78,
+    range: 10, interval: 0.9, damage: 8.8, shots: 1, speed: 40, kind: 'venom', burn: 11, slow: 0.25,
+    manual: { interval: 0.3, damage: 10.5, heat: 7, speed: 70 }, fov: 78,
   },
   bouncer: {
     name: 'Grenadier', rarity: 'rare', cost: 170, unlockTP: 5, color: '#c8a040',
@@ -107,14 +107,14 @@ export const TURRETS = {
   plasma: {
     name: 'Plasma Orb', rarity: 'epic', cost: 230, unlockTP: 8, color: '#6af0ff',
     desc: 'Slow plasma orbs that burn through everything in their path.',
-    range: 14, interval: 1.8, damage: 40, shots: 1, speed: 14, kind: 'orb', pierce: 99,
-    manual: { interval: 1.0, damage: 40, heat: 18, speed: 22 }, fov: 75,
+    range: 14, interval: 1.8, damage: 56, shots: 1, speed: 14, kind: 'orb', pierce: 99,
+    manual: { interval: 1.0, damage: 52, heat: 18, speed: 22 }, fov: 75,
   },
   storm: {
     name: 'Storm Spire', rarity: 'epic', cost: 240, unlockTP: 9, color: '#9ab0ff',
     desc: 'Calls lightning from the sky onto enemies anywhere in range.',
-    range: 18, interval: 2.0, damage: 32, shots: 1, kind: 'zap', sky: true, chain: 2,
-    manual: { interval: 0.9, damage: 55, heat: 18, chain: 2 }, fov: 75,
+    range: 18, interval: 2.0, damage: 48, shots: 1, kind: 'zap', sky: true, chain: 2,
+    manual: { interval: 0.9, damage: 63.2, heat: 18, chain: 2 }, fov: 75,
   },
   silo: {
     name: 'Hellfire Silo', rarity: 'mythic', cost: 260, unlockTP: 10, color: '#ff5a3a',
@@ -125,14 +125,14 @@ export const TURRETS = {
   prism: {
     name: 'Prism Tower', rarity: 'legendary', cost: 260, unlockTP: 10, color: '#ffe066',
     desc: 'Refracted beams hit three enemies at once and ramp up.',
-    range: 11, interval: 0.1, damage: 1.9, shots: 1, kind: 'laser', ramp: 1.0, beams: 2,
-    manual: { interval: 0.1, damage: 2.8, heat: 1.8 }, fov: 75,
+    range: 11, interval: 0.1, damage: 2.7, shots: 1, kind: 'laser', ramp: 1.0, beams: 2,
+    manual: { interval: 0.1, damage: 4.2, heat: 1.8 }, fov: 75,
   },
   howitzer: {
     name: 'Howitzer', rarity: 'legendary', cost: 280, unlockTP: 11, color: '#8a9a6a',
     desc: 'Extreme-range artillery with a huge blast. Ground only — shells take a while to land.',
-    range: 32, minRange: 8, interval: 4.2, damage: 125, shots: 1, kind: 'mortar', splash: 4.6, groundOnly: true, lob: 1.4,
-    manual: { interval: 2.2, damage: 170, heat: 30, splash: 5 }, fov: 65,
+    range: 32, minRange: 8, interval: 4.2, damage: 175, shots: 1, kind: 'mortar', splash: 4.6, groundOnly: true, lob: 1.4,
+    manual: { interval: 2.2, damage: 204, heat: 30, splash: 5 }, fov: 65,
   },
   // Army towers (src/army.js): they deploy units instead of shooting. interval = seconds between
   // squads, damage/range scale the units, shots = squad size bonus from upgrades.
@@ -330,8 +330,14 @@ export const SKINS = {
   camo: { name: 'Jungle Camo', rarity: 'epic', price: 170, steel: '#4a5a32', dark: '#2a3420', light: '#7a8a4a', band: '#c8a24a', acc: 'sandbags', fx: { tracer: '#f0e0a0', trail: '#8ab04a', spark: '#d8c070' }, desc: 'Season 2 · Leaf camouflage, sandbags and olive tracers.' },
   tempest: { name: 'Tempest', rarity: 'legendary', price: 320, steel: '#34405a', dark: '#161c2a', light: '#6a88c0', band: '#8fd8ff', glow: '#5ac8ff', acc: 'crystals', fx: { tracer: '#e8f8ff', trail: '#5ac8ff', spark: '#bfe8ff' }, desc: 'Season 2 · Storm crystals and lightning-blue shots.' },
   void: { name: 'Void Walker', rarity: 'legendary', price: 340, steel: '#2a1a3a', dark: '#0a0612', light: '#5a3a8a', band: '#b46bff', glow: '#9a4aff', acc: 'halo', fx: { tracer: '#f0d8ff', trail: '#9a4aff', spark: '#c48bff' }, desc: 'A floating void halo and purple rift shots.' },
+  molten: { name: 'Molten Dawn', rarity: 'legendary', price: 340, season: 4, steel: '#4a3430', dark: '#1a1010', light: '#c86a3a', band: '#ff8a2a', glow: '#ff6a1a', acc: 'spikes+halo', fx: { tracer: '#fff0c0', trail: '#ff6a1a', spark: '#ffb04a' }, desc: 'Season 4 · Cooling lava plates under a ring of fire.' },
+  ghost: { name: 'Ghost Signal', rarity: 'legendary', price: 340, season: 5, steel: '#c4d0cc', dark: '#46524e', light: '#f0f8f4', band: '#7affc8', glow: '#4affb0', acc: 'neon+crystals', fx: { tracer: '#f0fff8', trail: '#4affb0', spark: '#a8ffd8' }, desc: 'Season 5 · Pale armour with a green carrier wave.' },
+  irontide: { name: 'Iron Tide', rarity: 'legendary', price: 340, season: 6, steel: '#2f5560', dark: '#14282e', light: '#7ab0b8', band: '#ffb84a', glow: '#3ad0e0', acc: 'canisters+banners', fx: { tracer: '#e0ffff', trail: '#2ab0c8', spark: '#8ff0ff' }, desc: 'Season 6 · Deep-sea steel with brass lights.' },
+  neonrain: { name: 'Neon Rain', rarity: 'legendary', price: 340, season: 7, steel: '#1e2a44', dark: '#0c1222', light: '#4a6aa8', band: '#3af0ff', glow: '#3af0ff', acc: 'neon+icicles', fx: { tracer: '#ffffff', trail: '#3af0ff', spark: '#ff5ad0' }, desc: 'Season 7 · Wet city blue with cyan tubes.' },
+  dust: { name: 'Dust Devil', rarity: 'legendary', price: 340, season: 8, steel: '#a87848', dark: '#4e3420', light: '#e8c490', band: '#e85a2a', glow: '#ffb060', acc: 'sandbags+halo', fx: { tracer: '#fff0d0', trail: '#d88a4a', spark: '#ffd0a0' }, desc: 'Season 8 · Sun-bleached plates in a whirl of sand.' },
+  blackice: { name: 'Black Ice', rarity: 'legendary', price: 340, season: 9, steel: '#26303a', dark: '#0e1318', light: '#9fc4dc', band: '#d8f4ff', glow: '#a0e0ff', acc: 'icicles+crystals', fx: { tracer: '#ffffff', trail: '#a0d8ff', spark: '#e0f8ff' }, desc: 'Season 9 · Black steel under clear ice.' },
 };
-export const SKIN_ORDER = ['factory', 'desert', 'arctic', 'toxic', 'obsidian', 'crystal', 'royal', 'neon', 'gold', 'void', 'camo', 'tempest', 'sandstone', 'forest', 'navy', 'rust', 'crimson', 'mint', 'tiger', 'frostbite'];
+export const SKIN_ORDER = ['factory', 'desert', 'arctic', 'toxic', 'obsidian', 'crystal', 'royal', 'neon', 'gold', 'void', 'camo', 'tempest', 'sandstone', 'forest', 'navy', 'rust', 'crimson', 'mint', 'tiger', 'frostbite', 'molten', 'ghost', 'irontide', 'neonrain', 'dust', 'blackice'];
 export const RARITY_COLORS = { common: '#9aa7b4', rare: '#4fa8ff', epic: '#b46bff', mythic: '#ff4a6a', legendary: '#ffb020' };
 export const RARITY_ORDER = ['common', 'rare', 'epic', 'mythic', 'legendary'];
 

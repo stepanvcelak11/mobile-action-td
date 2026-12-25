@@ -67,6 +67,7 @@ Crawler (fast), Tank (armored −30%), Drone (flies; the Mortar can't hit it), G
 | `index.html` | Viewport, import map for Three.js, HUD markup |
 | `style.css` | HUD, first-person overlay, sheets, upgrade tree, menu |
 | `theme.css` | Final look (loaded last): colours, bundled fonts, HUD, turret menu |
+| `meta.css` | Shop, Armory, Battle Pass, Trophy Road and their dialogs (loaded after theme.css) |
 | `src/cockpit.js` | The 3D turret interior and its dashboard screen |
 | `src/shapes.js` | Bevelled boxes, round barrels and armour hulls that every model is built from |
 | `src/flora.js` | Trees, bushes and grass made of leaf cards; weathered rocks |

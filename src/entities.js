@@ -893,7 +893,7 @@ export function createTurret(type, color, skinId = 'factory') {
   camAnchor.rotation.y = Math.PI;
   pitch.add(camAnchor);
 
-  const accAnim = addAccessory(root, yaw, sk.acc, sk).concat(rarityAnim);
+  const accAnim = (sk.acc ? sk.acc.split('+') : []).flatMap((a) => addAccessory(root, yaw, a, sk) || []).concat(rarityAnim);
   // small parts don't need to cast shadows (each caster is one more draw call in the shadow pass)
   root.traverse((o) => {
     if (!o.isMesh || !o.castShadow) return;
