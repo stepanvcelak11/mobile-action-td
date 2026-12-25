@@ -19,7 +19,9 @@ export class Particles {
   constructor(scene, max = 1200, size = 0.35, additive = true) {
     this.max = max;
     this.pos = new Float32Array(max * 3);
-    this.col = new Float32Array(max * 3);
+    // additive bursts fade to black; smoke fades by alpha (RGBA colours), or it would turn into soot
+    this.cs = additive ? 3 : 4;
+    this.col = new Float32Array(max * this.cs);
     this.vel = new Float32Array(max * 3);
     this.base = new Float32Array(max * 3);
     this.life = new Float32Array(max);
@@ -29,7 +31,7 @@ export class Particles {
     for (let i = 0; i < max; i++) this.pos[i * 3 + 1] = -9999;
     this.geo = new THREE.BufferGeometry();
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    this.geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
+    this.geo.setAttribute('color', new THREE.BufferAttribute(this.col, this.cs).setUsage(THREE.DynamicDrawUsage));
     this.mat = new THREE.PointsMaterial({
       size, map: TEX, vertexColors: true, transparent: true, depthWrite: false,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, sizeAttenuation: true, toneMapped: false,
@@ -68,14 +70,14 @@ export class Particles {
   update(dt) {
     if (!this.alive) return;
     let any = 0;
-    const { pos, vel, col, base, life, maxLife, grav, drag } = this;
+    const { cs, pos, vel, col, base, life, maxLife, grav, drag } = this;
     for (let i = 0; i < this.max; i++) {
       if (life[i] <= 0) continue;
       const k = i * 3;
       life[i] -= dt;
       if (life[i] <= 0) {
         pos[k + 1] = -9999;
-        col[k] = col[k + 1] = col[k + 2] = 0;
+        if (cs === 4) col[i * 4 + 3] = 0; else col[k] = col[k + 1] = col[k + 2] = 0;
         continue;
       }
       any++;
@@ -88,6 +90,7 @@ export class Particles {
       if (pos[k + 1] < 0.05) { pos[k + 1] = 0.05; vel[k + 1] *= -0.3; vel[k] *= 0.6; vel[k + 2] *= 0.6; }
       const f = life[i] / maxLife[i];
       const fade = f * f * (3 - 2 * f);
+      if (cs === 4) { const q = i * 4; col[q] = base[k]; col[q + 1] = base[k + 1]; col[q + 2] = base[k + 2]; col[q + 3] = fade * 0.55; continue; }
       col[k] = base[k] * fade; col[k + 1] = base[k + 1] * fade; col[k + 2] = base[k + 2] * fade;
     }
     this.alive = any;
@@ -461,5 +464,53 @@ export class Rings {
   clear() {
     for (const r of this.active) { r.m.visible = false; this.pool.push(r.m); }
     this.active.length = 0;
+  }
+}
+
+/* ------------------------------------------------------ Muzzle flashes */
+function flashTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.translate(64, 64);
+  const core = g.createRadialGradient(0, 0, 0, 0, 0, 40);
+  core.addColorStop(0, 'rgba(255,255,255,1)'); core.addColorStop(0.35, 'rgba(255,255,255,0.8)'); core.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = core; g.fillRect(-64, -64, 128, 128);
+  for (let i = 0; i < 7; i++) {
+    g.rotate((Math.PI * 2) / 7);
+    const len = i % 2 ? 62 : 44;
+    const gr = g.createLinearGradient(0, 0, len, 0);
+    gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.beginPath(); g.moveTo(0, -9); g.lineTo(len, 0); g.lineTo(0, 9); g.fill();
+  }
+  return new THREE.CanvasTexture(c);
+}
+/** Star-shaped flash sprites at the muzzle, 50–70 ms long. */
+export class Flashes {
+  constructor(scene, n = 14) {
+    const map = flashTexture();
+    this.list = Array.from({ length: n }, () => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+      s.visible = false; s.renderOrder = 7;
+      scene.add(s);
+      return { s, t: 0, life: 1, size: 1 };
+    });
+    this.i = 0;
+  }
+  at(pos, size, color = '#ffc066', life = 0.06) {
+    const f = this.list[this.i = (this.i + 1) % this.list.length];
+    f.s.position.copy(pos); f.s.material.color.set(color); f.s.material.rotation = Math.random() * 6.28;
+    f.t = 0; f.life = life; f.size = size * (0.85 + Math.random() * 0.3); f.s.visible = true;
+    f.s.scale.setScalar(f.size); f.s.material.opacity = 1;
+  }
+  update(dt) {
+    for (const f of this.list) {
+      if (!f.s.visible) continue;
+      f.t += dt;
+      if (f.t >= f.life) { f.s.visible = false; continue; }
+      const k = f.t / f.life;
+      f.s.scale.setScalar(f.size * (1 + k * 0.5)); f.s.material.opacity = 1 - k * k;
+    }
   }
 }

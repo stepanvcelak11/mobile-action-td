@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { liteKey } from './lite.js';
 import { mergeStatic, referenced } from './merge.js';
+import { groundMaterial, roadTexture, roadStrip, shadeByHeight, buildClouds, buildMountains, padTexture, swirlTexture } from './surface.js';
 
 export const ROAD_WIDTH = 3.2;
 const SAMPLES = 400;
@@ -98,8 +99,10 @@ function ribbon(path, columns, y) {
 }
 
 function buildGround(roadDist, theme) {
-  const g = new THREE.PlaneGeometry(170, 170, 110, 110);
+  const g = new THREE.PlaneGeometry(190, 190, 136, 136);
   g.rotateX(-Math.PI / 2);
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, g.attributes.position.getX(i) / 7, g.attributes.position.getZ(i) / 7);
   const pos = g.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const A = new THREE.Color(theme.groundA), B = new THREE.Color(theme.groundB);
@@ -112,15 +115,14 @@ function buildGround(roadDist, theme) {
     const n = 0.5 + 0.5 * Math.sin(x * 0.37 + Math.cos(z * 0.23) * 2.1) * Math.cos(z * 0.29 - x * 0.07);
     c.copy(A).lerp(B, n);
     const d = roadDist(x, z);
-    if (d < ROAD_WIDTH) c.lerp(dirt, 0.65);
-    else if (d < ROAD_WIDTH + 1.6) c.lerp(dirt, 0.35 * (1 - (d - ROAD_WIDTH) / 1.6));
+    // worn verge that melts into the field
+    if (d < 4.6) { const k = 1 - Math.max(0, d - 1.4) / 3.2; c.lerp(dirt, 0.62 * k * k * (3 - 2 * k)); }
     if (y > 2) c.lerp(hill, Math.min(1, (y - 2) / 10));
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
   }
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   g.computeVertexNormals();
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true });
-  const mesh = new THREE.Mesh(g, m);
+  const mesh = new THREE.Mesh(g, groundMaterial(theme));
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -252,9 +254,9 @@ function decorGeometries(kind) {
   const t1 = new THREE.ConeGeometry(1.0, 1.4, 7); t1.translate(0, 1.35, 0);
   const t2 = new THREE.ConeGeometry(0.78, 1.2, 7); t2.translate(0, 2.0, 0);
   const t3 = new THREE.ConeGeometry(0.52, 1.0, 7); t3.translate(0, 2.6, 0);
-  const crown = mergeGeos([t1, t2, t3]);
+  const crown = shadeByHeight(mergeGeos([t1, t2, t3]));
   if (kind === 'snowpine') return { a: trunk, b: crown, aColor: '#5a4632', bColors: ['#e9f1f7', '#dbe8f1', '#cfe0d8', '#3f6b52'] };
-  return { a: trunk, b: crown, aColor: '#6b4a2b', bColors: ['#2f6b35', '#3b7d3a', '#2c5e3a', '#4a8a3d', '#356e2e'] };
+  return { a: trunk, b: crown, aColor: '#6b4a2b', bColors: ['#3c8a48', '#4a9a4a', '#37804c', '#5aa54a', '#448a3c'] };
 }
 
 function buildDecor(root, roadDist, plotPositions, basePos, theme, rand, paths) {
@@ -291,7 +293,7 @@ function buildDecor(root, roadDist, plotPositions, basePos, theme, rand, paths) 
   const aM = new THREE.MeshStandardMaterial({ color: geos.aColor, flatShading: true, roughness: 1 });
   const bM = geos.glow
     ? new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })
-    : new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: true, roughness: 0.9 });
+    : new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: !!geos.b.attributes.color, flatShading: true, roughness: 0.9 });
   const rockM = new THREE.MeshStandardMaterial({ color: theme.rock, flatShading: true, roughness: 1 });
   const sway = { pine: 0.05, snowpine: 0.035, shrub: 0.07, deadtree: 0.03, cactus: 0.008 }[theme.decor] || 0;
   if (sway) { addWind(aM, sway); if (!geos.glow) addWind(bM, sway); }
@@ -400,9 +402,9 @@ function buildDetail(root, roadDist, plotPositions, basePos, theme, rand, paths,
     const b1 = new THREE.IcosahedronGeometry(1.0, 1); b1.translate(0, 2.1, 0);
     const b2 = new THREE.IcosahedronGeometry(0.72, 1); b2.translate(0.55, 2.5, 0.2);
     const b3 = new THREE.IcosahedronGeometry(0.62, 1); b3.translate(-0.45, 2.55, -0.25);
-    const crown = mergeGeos([b1, b2, b3]);
+    const crown = shadeByHeight(mergeGeos([b1, b2, b3]));
     const tM = new THREE.MeshStandardMaterial({ color: '#6b4a2b', flatShading: true, roughness: 1 });
-    const cM = new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: true, roughness: 0.85 });
+    const cM = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, flatShading: true, roughness: 0.85 });
     addWind(cM, 0.04);
     const tI = new THREE.InstancedMesh(trunk, tM, n), cI = new THREE.InstancedMesh(crown, cM, n);
     const cols = toCols(['#4f9a3a', '#62ac44', '#3f8a36', '#78b84e', '#e0a030']);
@@ -429,9 +431,9 @@ function buildDetail(root, roadDist, plotPositions, basePos, theme, rand, paths,
     const a = new THREE.IcosahedronGeometry(0.55, 0); a.scale(1, 0.75, 1); a.translate(0, 0.3, 0);
     const b = new THREE.IcosahedronGeometry(0.42, 0); b.scale(1, 0.8, 1); b.translate(0.45, 0.25, 0.15);
     const c = new THREE.IcosahedronGeometry(0.38, 0); c.translate(-0.35, 0.22, -0.2);
-    const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: true, roughness: 0.9 });
+    const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, flatShading: true, roughness: 0.9 });
     addWind(mat, 0.06);
-    const im = new THREE.InstancedMesh(mergeGeos([a, b, c]), mat, n);
+    const im = new THREE.InstancedMesh(shadeByHeight(mergeGeos([a, b, c]), 0.7, 1.2), mat, n);
     const cols = toCols(bush);
     let k = 0, guard = 0;
     while (k < n && guard++ < 2500) {
@@ -505,18 +507,25 @@ function buildPortal(path) {
   const p0 = path.pts[0], p1 = path.pts[4];
   g.position.copy(p0);
   g.lookAt(p1.x, 0, p1.z);
-  const stoneM = new THREE.MeshStandardMaterial({ color: '#3b3f4a', flatShading: true, roughness: 0.8 });
+  const stoneM = new THREE.MeshStandardMaterial({ color: '#59606e', flatShading: true, roughness: 0.8 });
   for (const sx of [-2.4, 2.4]) {
     const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 4.4, 0.8), stoneM);
     pillar.position.set(sx, 2.2, 0);
     pillar.castShadow = true;
     g.add(pillar);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 1.4), stoneM);
+    foot.position.set(sx, 0.25, 0);
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.5, 4), stoneM);
+    horn.position.set(sx * 0.94, 5.0, 0); horn.rotation.z = Math.sign(sx) * 0.35;
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.2, 0.9), new THREE.MeshBasicMaterial({ color: '#ff5a68', toneMapped: false }));
+    strip.position.set(sx, 2.3, 0);
+    g.add(foot, horn, strip);
   }
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.18, 8, 36), new THREE.MeshBasicMaterial({ color: '#ff3355', toneMapped: false }));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.95, 0.09, 8, 40), new THREE.MeshBasicMaterial({ color: '#ff8a7a', toneMapped: false }));
   ring.position.y = 2.3;
   g.add(ring);
-  const discM = new THREE.MeshBasicMaterial({ color: '#8a0a3a', transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.8, 32), discM);
+  const discM = new THREE.MeshBasicMaterial({ map: swirlTexture(), transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.95, 40), discM);
   disc.position.y = 2.3;
   g.add(disc);
   g.userData = { ring, disc };
@@ -592,9 +601,12 @@ export function buildWorld(map, theme) {
   if (theme.stars) root.add(buildStars(rand));
   root.add(buildGround(roadDist, theme));
 
-  const [edge, main, bright, track] = theme.road;
+  root.add(buildMountains(theme, mulberry(31 + map.id.length * 17)));
+  const clouds = theme.stars ? null : buildClouds(theme);
+  if (clouds) root.add(clouds);
+
   const hw = ROAD_WIDTH / 2;
-  const roadM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+  const roadM = new THREE.MeshStandardMaterial({ map: roadTexture(theme.road, theme.decor === 'lamp'), roughness: 1, metalness: 0, transparent: true, depthWrite: false });
   const waterM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15, metalness: 0.3, transparent: true, opacity: 0.92 });
   paths.forEach((path, i) => {
     if ((map.water || []).includes(i)) {
@@ -609,11 +621,8 @@ export function buildWorld(map, theme) {
       root.add(canal);
       return;
     }
-    const road = new THREE.Mesh(ribbon(path, [
-      { off: -hw - 0.35, color: edge }, { off: -hw, color: main }, { off: -0.85, color: bright },
-      { off: -0.55, color: track }, { off: -0.3, color: bright }, { off: 0.3, color: bright },
-      { off: 0.55, color: track }, { off: 0.85, color: bright }, { off: hw, color: main }, { off: hw + 0.35, color: edge },
-    ], 0.035 + i * 0.004), roadM);
+    const road = new THREE.Mesh(roadStrip(path, hw + 0.62, 0.035 + i * 0.004), roadM);
+    road.renderOrder = 1;
     road.receiveShadow = true;
     root.add(road);
   });
@@ -622,14 +631,17 @@ export function buildWorld(map, theme) {
   const base = buildBase(paths[0]);
   root.add(base);
   const plotPositions = buildPlots(paths, roadDist, base.position);
-  const padGeo = new THREE.CylinderGeometry(1.65, 1.8, 0.25, 28);
-  padGeo.translate(0, 0.125, 0);
-  const padM = new THREE.MeshStandardMaterial({ color: theme.decor === 'obsidian' ? '#6f6a70' : '#9aa0a6', roughness: 0.9, metalness: 0.05 });
-  const innerGeo = new THREE.RingGeometry(1.05, 1.18, 28);
-  innerGeo.rotateX(-Math.PI / 2);
-  const innerM = new THREE.MeshBasicMaterial({ color: '#6c7278' });
-  const ringGeo = new THREE.RingGeometry(1.85, 2.08, 40);
-  ringGeo.rotateX(-Math.PI / 2);
+  // foundation: a bevelled hex slab in the colour of the land, an inset plate and a "+" while it is free
+  const padGeo = mergeGeos([new THREE.CylinderGeometry(1.78, 1.98, 0.2, 6).translate(0, 0.1, 0), ...[0, 1, 2, 3, 4, 5].map((k) => {
+    const a = (k / 6) * Math.PI * 2;
+    return new THREE.CylinderGeometry(0.13, 0.15, 0.14, 6).translate(Math.sin(a) * 1.62, 0.25, Math.cos(a) * 1.62);
+  })]);
+  const land = new THREE.Color(theme.rock).lerp(new THREE.Color('#d5d9dc'), 0.55);
+  const padM = new THREE.MeshStandardMaterial({ color: land, roughness: 0.9, metalness: 0.05, flatShading: true });
+  const innerGeo = new THREE.CircleGeometry(1.4, 6).rotateZ(Math.PI / 6).rotateX(-Math.PI / 2);
+  const innerM = new THREE.MeshStandardMaterial({ color: '#59636e', map: padTexture(), roughness: 0.8, metalness: 0.1 });
+  const plusGeo = mergeGeos([new THREE.BoxGeometry(0.95, 0.05, 0.24), new THREE.BoxGeometry(0.24, 0.05, 0.95)]);
+  const ringGeo = new THREE.RingGeometry(2.0, 2.2, 6).rotateZ(Math.PI / 6).rotateX(-Math.PI / 2);
   // All pads, inner rings and glow rings are drawn as three instanced meshes (3 draw calls for
   // every pad on the map). Each plot keeps an invisible pad mesh only so taps can raycast it.
   const nP = plotPositions.length;
@@ -637,7 +649,9 @@ export function buildWorld(map, theme) {
   padInst.receiveShadow = true;
   const innerInst = new THREE.InstancedMesh(innerGeo, innerM, nP);
   const ringInst = new THREE.InstancedMesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), nP);
-  for (const im of [padInst, innerInst, ringInst]) { im.frustumCulled = false; root.add(im); }
+  const plusInst = new THREE.InstancedMesh(plusGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), nP);
+  innerInst.receiveShadow = true;
+  for (const im of [padInst, innerInst, ringInst, plusInst]) { im.frustumCulled = false; root.add(im); }
   const _pm = new THREE.Matrix4();
   const plots = plotPositions.map((pos, i) => {
     const group = new THREE.Group();
@@ -646,10 +660,11 @@ export function buildWorld(map, theme) {
     pad.visible = false;                       // picking proxy (raycasts ignore visibility)
     group.add(pad);
     padInst.setMatrixAt(i, _pm.makeTranslation(pos.x, pos.y, pos.z));
-    innerInst.setMatrixAt(i, _pm.makeTranslation(pos.x, pos.y + 0.26, pos.z));
+    innerInst.setMatrixAt(i, _pm.makeTranslation(pos.x, pos.y + 0.215, pos.z));
+    plusInst.setColorAt(i, new THREE.Color('#ffc247'));
     ringInst.setMatrixAt(i, _pm.makeTranslation(pos.x, pos.y + 0.06, pos.z));
-    ringInst.setColorAt(i, new THREE.Color('#39d5ff'));
-    const plot = { index: i, pos, group, pad, ringColor: new THREE.Color('#39d5ff'), turret: null, selected: false };
+    ringInst.setColorAt(i, new THREE.Color('#ffc247'));
+    const plot = { index: i, pos, group, pad, ringColor: new THREE.Color('#ffc247'), turret: null, selected: false };
     group.traverse((o) => { o.userData.plot = plot; });
     root.add(group);
     return plot;
@@ -676,9 +691,9 @@ export function buildWorld(map, theme) {
   mergeStatic(root, new Set(poolMeshes));
 
   const _rcol = new THREE.Color();
-  const cBuilt = new THREE.Color('#3ee07a');
-  const cFree = new THREE.Color('#39d5ff');
-  const cSel = new THREE.Color('#ffcf5a');
+  const cBuilt = new THREE.Color('#58d6c0');
+  const cFree = new THREE.Color('#ffc247');
+  const cSel = new THREE.Color('#ffffff');
   function update(dt, t) {
     plots.forEach((p, i) => {
       const target = p.selected ? cSel : p.turret ? cBuilt : cFree;
@@ -689,12 +704,18 @@ export function buildWorld(map, theme) {
       const s = p.selected ? 1.06 + 0.04 * Math.sin(t * 10) : 1;
       _pm.makeScale(s, 1, s).setPosition(p.pos.x, p.pos.y + 0.06, p.pos.z);
       ringInst.setMatrixAt(i, _pm);
+      const ps = p.turret ? 0.0001 : p.selected ? 1.15 : 0.92 + 0.08 * Math.sin(t * 3 + i * 0.7);
+      _pm.makeScale(ps, 1, ps).setPosition(p.pos.x, p.pos.y + 0.24, p.pos.z);
+      plusInst.setMatrixAt(i, _pm);
+      plusInst.setColorAt(i, p.ringColor);
     });
+    plusInst.instanceColor.needsUpdate = plusInst.instanceMatrix.needsUpdate = true;
+    clouds?.userData.update(dt);
     ringInst.instanceColor.needsUpdate = true;
     ringInst.instanceMatrix.needsUpdate = true;
     for (const portal of portals) {
-      portal.userData.ring.rotation.z += dt * 1.5;
-      portal.userData.disc.material.opacity = 0.4 + 0.2 * Math.sin(t * 4);
+      portal.userData.disc.rotation.z -= dt * 1.6;
+      portal.userData.disc.material.opacity = 0.88 + 0.12 * Math.sin(t * 4);
     }
     WIND.uTime.value = t;
     if (poolAnim) poolAnim(t, dt);
@@ -709,7 +730,7 @@ export function buildWorld(map, theme) {
   function dispose() {
     root.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
-      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { if (m.map && !m.map.userData?.shared) m.map.dispose(); m.dispose(); });
     });
   }
 

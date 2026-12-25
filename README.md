@@ -1,25 +1,18 @@
 # Serpent Line — Mobile Action Tower Defense
 
-A 3D hybrid tower defense for mobile and desktop browsers, built with Three.js (r160, ES modules straight from the CDN, no build step).
+A 3D hybrid tower defense for mobile and desktop browsers, built with Three.js (r160, ES modules bundled in `vendor/`, no build step).
 
 **Play:** https://stepanvcelak11.github.io/mobile-action-td/
 
 ## How to play
-- **Main menu:** pick one of 7 maps in the Campaign tab (they unlock one after another), or spend Tech points in the Armory.
-- **Top-down (strategic) view:**
-  - Tap a glowing pad to build one of 10 turret types.
-  - Tap a built turret to open its **upgrade tree**, switch its targeting (First / Strong / Near), sell it, or take **control**.
-  - **START WAVE** shows a preview of the next wave. While the last enemies are still walking you can **call the next wave early** for bonus gold.
-  - ❚❚ pauses and ▶ switches between 1× and 2× speed.
-- **First-person turret mode:**
-  - **Left half:** drag anywhere to aim.
-  - **Markers** float above every other turret and empty pad. Tap a turret marker to jump into it, or a pad marker to build there without leaving your turret.
-  - **Right half / FIRE:** tap or hold to fire. Watch the barrel heat gauge.
-  - **Corner buttons:** MAP (back to top-down), NEXT (next turret), WAVE (start / call a wave), upgrade tree.
-  - Controlling a turret yourself is about 1.7–2× stronger than auto-fire. Glowing **weak points** take ×1.75 damage (the Sniper does ×3).
-  - Consecutive manual hits build a **combo**: up to +50% damage, and +20% kill gold from 10×. A miss resets it.
-- **Abilities** (left edge): **Airstrike** (tap the ground in top-down view, or it hits your crosshair in first person; the bombs land 1.2 s later, so lead your target) and **EMP** (stuns everything and pops shields).
-- **Desktop:** click to lock the mouse, click / hold (or Space) to fire, Tab = next turret, U = upgrades, Q = airstrike, R = EMP, E = exit, Enter = next wave, P = pause.
+- **Map view:** tap a **+** pad to build (the ring shows the turret's range). Tap a turret for **CONTROL / UPGRADE / SELL**, or double-tap it to jump straight in. Pinch or double-tap the ground to zoom.
+- **In the turret** you sit in a 3D cockpit; its dashboard shows heat, base health and hostiles. Drag on the left to aim, hold **FIRE** (or the right half) to shoot. The yellow **lead marker** shows where to aim at a moving target. Heads and glowing weak points take extra damage, hits in a row build a **combo**, and pressing FIRE in the window while overheated is a **perfect vent**.
+- **Minimap** (top right in a turret): tap a turret on it to jump there, or anywhere else to go back to the map.
+- **Abilities** are charges from chests; bring four into a match. START WAVE can also call the next wave early for bonus gold.
+- **Back button / Escape** closes the top-most thing: sheet → turret → pause.
+- **Desktop:** click to lock the mouse, Space to fire, Tab = next turret, U = upgrades, Q/R/T/G = abilities, E = exit, Enter = next wave, P = pause.
+- **Landscape only** on phones and tablets: held upright, the battle pauses and the game asks to be rotated.
+- The game is in **English**; Czech can be switched on in Settings. The bunker start is an option there too, and the cockpit frame can be switched off.
 
 ## Turrets
 Cannon, Gatling and Sniper are unlocked from the start. The rest unlock in the Armory.
@@ -64,7 +57,7 @@ Crawler (fast), Tank (armored −30%), Drone (flies; the Mortar can't hit it), G
 - **Daily quests**, a daily gift and daily shop deals.
 - **Skins:** 7 turret skins with rarities, equipped per turret type.
 - **Enemy codex** with 3D portraits and tips.
-- **Settings:** dark/light theme, button size, aim sensitivity, volume, left-handed mode and a **layout editor** (drag the in-game buttons wherever you want).
+- **Settings:** button size, aim sensitivity, volume, left-handed mode and a **layout editor** (drag the in-game buttons wherever you want).
 - **First-run tutorial** on Green Valley.
 - **Upgrade tree** redrawn as a graph: 3 rows of round nodes with effect icons and an info bar with BUY.
 
@@ -72,7 +65,10 @@ Crawler (fast), Tank (armored −30%), Drone (flies; the Mortar can't hit it), G
 | File | Contents |
 |---|---|
 | `index.html` | Viewport, import map for Three.js, HUD markup |
-| `style.css` | HUD, first-person overlay, sheets, upgrade tree, menu; portrait and landscape layouts |
+| `style.css` | HUD, first-person overlay, sheets, upgrade tree, menu |
+| `theme.css` | Final look (loaded last): colours, bundled fonts, HUD, turret menu |
+| `src/cockpit.js` | The 3D turret interior and its dashboard screen |
+| `src/surface.js` | Procedural ground, road, cloud, mountain and gate textures (no image files) |
 | `src/main.js` | Renderer, state machine (`IDLE`, `WAVE_IN_PROGRESS`, `VICTORY`, `GAME_OVER`), camera transitions, input, weapons, damage and status pipeline, waves, abilities, menu flow |
 | `src/config.js` | Turrets, enemies, maps, themes, perks, abilities |
 | `src/trees.js` | Upgrade trees for all 10 turrets and the purchase rules |
@@ -99,4 +95,7 @@ Run it locally with any static server, e.g. `python -m http.server 3000`, then o
 - **Living maps**: wind in trees, ripples on ponds, birds that scatter at explosions.
 - **Graphics setting** Auto/Low/Mid/High (auto lowers resolution when the phone struggles) and an FPS meter.
 - **Install to home screen / offline** (manifest + service worker, Three.js served locally from `vendor/`).
-- **Tests**: `python tests/smoke.py --dir .` plays the first wave in landscape and portrait; GitHub Actions runs it on every push.
+- **Tests**: `python tests/smoke.py --dir .` plays the first wave in phone and tablet landscape and checks the rotate screen; GitHub Actions runs it on every push.
+
+## Google Play notes
+Everything the game needs to start and play ships in this folder (fonts and three.js included), so it runs offline and can be packed as it is: as a Trusted Web Activity (Bubblewrap / PWABuilder, pointing at the hosted game) or in a Capacitor shell. The Android back button, app-switch silence and a maskable icon are handled. Only the daily leaderboard and the crash reports use the network.

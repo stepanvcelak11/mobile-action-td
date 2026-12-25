@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { buildWorld } from './world.js';
 import { createTurret, createEnemy, setTurretRank } from './entities.js';
-import { Particles, Projectiles, Beams, AmbientFx, Rings } from './effects.js';
+import { Particles, Projectiles, Beams, AmbientFx, Rings, Flashes } from './effects.js';
 import { sfx, unlockAudio, setVolume, setMusicLevel, audioGraph, turretSfx, ambience } from './audio.js';
 import { music } from './music.js';
+import { createCockpit } from './cockpit.js';
 import { createPerf } from './perf.js';
 import { isLite, markDirty } from './lite.js';
 import { prepareEnemy, lodEnemies, lodTurrets, showAll, freeGeometry } from './enemylod.js';
@@ -19,7 +20,7 @@ import { SKINS, TURRETS, TURRET_ORDER, WEAK_MULT, MAX_UPGRADES, TIER_COST, SELL_
 import { GADGETS, STAR_POWERS, GEARS, HYPER_KILLS, HYPER_TIME, GADGET_USES, GADGET_CD } from './powers.js';
 import { TREES, canBuy } from './trees.js';
 import { P, save, addXp, perk, recordResult, mapState, xpForLevel, unlockCost } from './progress.js';
-import { initMenu, renderMenu, selectMenuMap, starsHtml, openChest, applySettings } from './ui.js';
+import { closeTopOverlay, backToBattleTab, initMenu, renderMenu, selectMenuMap, starsHtml, openChest, applySettings } from './ui.js';
 import { uiIcon, turretIcon, enemyIcon, abilityIcon, coinIcon, trophyIcon, chestIcon, gadgetIcon, hyperIcon, traitIcon, gearIcon } from './icons.js';
 const chestIconHtml = (k) => chestIcon(k, { wood: '#a8743a', iron: '#9aa6b2', gold: '#ffc62e', epic: '#b46bff' }[k]);
 import { ensureMeta, levelBonus, tlevel, skinOf, questProgress, matchRewards, equippedPowers, deckOf, abilityPower, abilityCdMult } from './meta.js';
@@ -148,6 +149,18 @@ const flames = new Particles(scene, 900, 0.7, true);
 const projectiles = new Projectiles(scene);
 const beams = new Beams(scene);
 const rings = new Rings(scene);
+const flashes = new Flashes(scene);
+// reach of the turret you are placing or looking at, drawn on the ground
+const rangeDisc = new THREE.Group();
+{
+  const mat = (o) => new THREE.MeshBasicMaterial({ color: '#ffc247', transparent: true, opacity: o, depthWrite: false, depthTest: false, toneMapped: false, fog: false });
+  const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), mat(0.1));
+  const line = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 96).rotateX(-Math.PI / 2), mat(0.9));
+  fill.renderOrder = line.renderOrder = 3;
+  rangeDisc.add(fill, line);
+  rangeDisc.visible = false;
+  scene.add(rangeDisc);
+}
 // shield wall dome over the base (Shield Wall ability)
 const baseShield = new THREE.Mesh(new THREE.IcosahedronGeometry(6, 2), new THREE.MeshBasicMaterial({ color: '#5fd8ff', transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
 baseShield.visible = false;
@@ -355,7 +368,7 @@ function computeFit() {
   const target = box.getCenter(new V3()).setY(0);
   const dir = (portrait ? new V3(30, 35, 0) : new V3(0, 35, 30)).normalize();
   // NDC window left free by the HUD: pills on top, START WAVE at the bottom, abilities on the left
-  const win = portrait ? { l: -0.9, r: 0.92, b: -0.74, t: 0.78 } : { l: -0.8, r: 0.95, b: -0.7, t: 0.8 };
+  const win = portrait ? { l: -0.92, r: 0.92, b: -0.6, t: 0.8 } : { l: -0.8, r: 0.95, b: -0.7, t: 0.8 };
   _fitCam.fov = CFG.topFov;
   _fitCam.aspect = aspect;
   _fitCam.near = 0.1; _fitCam.far = 1000;
@@ -374,6 +387,13 @@ function computeFit() {
     }
     if (ok) hi = mid; else lo = mid;
   }
+  // centre the map in the free window (the HUD takes more room at the bottom than at the top)
+  _fitCam.position.copy(target).addScaledVector(dir, hi);
+  _fitCam.updateMatrixWorld();
+  let y0 = 9, y1 = -9;
+  for (const q of pts) { const y = _fitV.copy(q).project(_fitCam).y; y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const shift = ((win.b + win.t) - (y0 + y1)) / 2 * hi * Math.tan(THREE.MathUtils.degToRad(CFG.topFov / 2)) / dir.y;
+  target.addScaledVector(new V3(dir.x, 0, dir.z).normalize(), shift);
   CAM.fit = { dir, target, dist: hi, box };
 }
 function clampPan() {
@@ -466,11 +486,11 @@ const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 function fpvFov(t) {
   const d = TURRETS[t.type];
   if (d.scope) return d.fov;
-  // wider view from inside the cockpit; in portrait keep at least ~95° horizontally
-  let v = d.fov + 8;
+  // a tight lens keeps enemies big and straight lines straight; portrait opens up to see the road
+  let v = Math.max(56, d.fov - (P.settings.cockpit === false ? 8 : 4));
   const aspect = viewW() / viewH();
-  if (aspect < 1) v = Math.max(v, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(47.5)) / aspect)));
-  return Math.min(v, 108);
+  if (aspect < 1) v = Math.max(v, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(29)) / aspect)));
+  return Math.min(v, 88);
 }
 
 function updateCamera(dt) {
@@ -550,6 +570,34 @@ function updateCamera(dt) {
   if (G.kick.p > 0.0005) camera.rotateX(G.kick.p);
   const fov = fpvFov(G.active) + G.kick.f;
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  weaponSway(dt);
+}
+// The gun trails behind the aim a little and breathes, so it has weight. Only the picture moves:
+// the camera and the shots stay exactly on the crosshair.
+const SWAY = { x: 0, y: 0, yaw: 0, pitch: 0, t: null };
+const cockpit = createCockpit(camera);
+const wantCockpit = (t) => P.settings.cockpit !== false && !TURRETS[t.type].scope;
+function updateCockpit() {
+  const t = G.active;
+  // appears once the camera has flown in; units (tank, soldier, gunship) have their own view
+  const on = !!t && G.view === 'FPV' && wantCockpit(t) && !document.body.classList.contains('army-ctl');
+  if (on !== cockpit.on) cockpit.show(on, on ? TURRETS[t.type].color : null);
+  if (!on) return;
+  let foes = 0;
+  for (const e of G.enemies) if (e.alive) foes++;
+  cockpit.update({ fov: fpvFov(t), sx: SWAY.x, sy: SWAY.y, kick: G.kick.p, name: TURRETS[t.type].name.toUpperCase(), heat: G.heat, over: G.overheated, hp: G.baseHp / (G.maxHp || 1), foes, wave: G.wave, status: t.hyperT > 0 ? 'OVERLOAD ACTIVE' : '' });
+}
+function weaponSway(dt) {
+  const t = G.active;
+  if (!t || dt <= 0) return;
+  if (SWAY.t !== t) { SWAY.t = t; SWAY.yaw = t.yaw; SWAY.pitch = t.pitch; SWAY.x = SWAY.y = 0; }
+  const k = 1 - Math.exp(-dt * 9), lim = (v) => THREE.MathUtils.clamp(v, -0.05, 0.05);
+  SWAY.x += (lim(shortAngle(t.yaw - SWAY.yaw) / dt * 0.02) - SWAY.x) * k;
+  SWAY.y += (lim((t.pitch - SWAY.pitch) / dt * 0.02) - SWAY.y) * k;
+  SWAY.yaw = t.yaw; SWAY.pitch = t.pitch;
+  applyTurretPose(t);
+  t.pitchG.rotateY(-SWAY.x + Math.sin(G.time * 1.1) * 0.0025);
+  t.pitchG.rotateX(SWAY.y + Math.sin(G.time * 1.7) * 0.0025 - G.kick.p * 0.5);
 }
 
 function snapshotTrans() {
@@ -575,7 +623,7 @@ function enterFPV(turret) {
   document.body.classList.remove('bunker', 'bk-scope');
   document.body.classList.remove('scope');
   document.body.dataset.weapon = turret.type;
-  document.body.classList.toggle('cockpit', !!P.settings.cockpit && !TURRETS[turret.type].scope);
+  document.body.classList.toggle('cockpit', wantCockpit(turret));
   gunLight.intensity = 6;
   G.trans = snapshotTrans();
   $('fpv-name').textContent = TURRETS[turret.type].name.toUpperCase();
@@ -1595,6 +1643,7 @@ function autoFire(t, target, aim, st, _dt, again) {
     t.nextBarrel = (t.nextBarrel + 1) % t.muzzles.length;
     muzzleWorld(t, mi, _muzzle);
     _dir.subVectors(aim, _muzzle).normalize();
+    if (i === 0) flashes.at(_muzzle, d.kind === 'bullet' ? 0.8 : 1.3, FLASH[d.kind] || '#ffc066');
     if (d.silo) _dir.set((Math.random() - 0.5) * 0.3, 1, (Math.random() - 0.5) * 0.3).normalize();
     if (d.spread || st.shots > d.shots) jitter(_dir, (d.spread || 0) + (i >= d.shots ? 0.03 : 0));
     projectiles.spawn(_muzzle, _dir, {
@@ -1953,6 +2002,7 @@ function segZone(e, p0, p1, out) {
   return null;
 }
 
+const FLASH = { zap: '#c68bff', rail: '#8fd6ff', shard: '#bff0ff', orb: '#6af0ff', venom: '#a8f06a', pulse: '#8ff0e0' };
 function manualShot() {
   const t = G.active;
   if (t.jamT > 0) return;
@@ -2061,6 +2111,10 @@ function manualShot() {
     sparks.emit(_muzzle, d.kind === 'zap' ? '#c68bff' : '#ffb050', d.kind === 'bullet' ? 4 : 10, 4, 0.15, 0, 0.1);
     muzzleLight.position.copy(_muzzle);
     muzzleLight.intensity = d.kind === 'bullet' ? 12 : 30;
+    if (!['deploy', 'mine', 'sniper'].includes(d.kind)) {
+      flashes.at(_muzzle, d.kind === 'bullet' ? 0.75 : 1.5, FLASH[d.kind] || '#ffc066');
+      if (G.heat > 50) smoke.emit(_muzzle, '#c4c8cc', 1, 0.5, 0.6, -1.2, 0.5, 2);
+    }
     G.spread = Math.min(0.06, G.spread + (d.kind === 'bullet' ? 0.004 : 0.009));
     G.shake = Math.max(G.shake, d.kind === 'bullet' ? 0.05 : 0.12);
   }
@@ -2087,7 +2141,7 @@ function updateManual(dt) {
     G.fireCd = G.active.stats.manual.interval / rateBoost(G.active);
   }
   if (!firing && G.active?.type === 'laser') G.laser.target = null;
-  const cool = firing ? CFG.heatCool * 0.25 : CFG.heatCool * (G.overheated ? (G.vent?.jam ? 0.55 : 1.1) : 1.4);
+  const cool = firing ? CFG.heatCool * 0.25 : CFG.heatCool * (G.overheated ? (G.ventJam ? 0.55 : 1.1) : 1.4);
   updateVent(dt);
   G.heat = Math.max(0, G.heat - cool * dt);
   if (G.overheated && G.heat <= CFG.heatRecover) G.overheated = false;
@@ -2425,8 +2479,8 @@ function updateHud(force) {
   $('wave-preview').classList.toggle('show', canStart && !!G.nextQueue);
   const hint = G.targeting ? `Tap the ground to aim ${ABILITIES[G.targeting].name}`
     : G.state === STATE.WAVE
-      ? (G.turrets.length ? 'Tap a turret to take control · hold it to upgrade' : 'Tap a glowing pad to build a turret!')
-      : 'Tap a pad to build · tap a turret to control it · hold a turret to upgrade';
+      ? (G.turrets.length ? 'Tap a turret, then CONTROL · double-tap to jump straight in' : 'Tap a + pad to build a turret!')
+      : 'Tap a + pad to build · tap a turret to control or upgrade it';
   setText('hint', $('hint'), hint);
   if (G.sheet?.kind === 'build') refreshBuildCard();
   if (G.sheet?.kind === 'turret') renderTreeSheet();
@@ -2480,24 +2534,44 @@ function updateFpvHud() {
   ch.style.setProperty('--gap', `${gap.toFixed(1)}px`);
   ch.classList.toggle('hot', G.heat > 70);
   $('heat-fill').style.width = `${G.heat.toFixed(1)}%`;
-  if (document.body.classList.contains('cockpit')) {
-    $('ck-heat').style.setProperty('--v', (G.heat / 100).toFixed(3));
-    $('ck-heat').classList.toggle('over', G.overheated);
-    $('ck-hp').style.setProperty('--v', (G.baseHp / G.maxHp).toFixed(3));
-    const t = G.active;
-    if (t) {
-      setText('ck-name', $('ck-name'), `${TURRETS[t.type].name.toUpperCase()} · T${upgradesOf(t)}`);
-      const tgt = G.enemies.filter((e) => e.alive).length;
-      setText('ck-info', $('ck-info'), t.hyperT > 0 ? 'OVERLOAD ACTIVE' : `${tgt} HOSTILE${tgt === 1 ? '' : 'S'} · WAVE ${G.wave}`);
-    }
-  }
   $('heat').classList.toggle('over', G.overheated);
   $('fire-btn').classList.toggle('cool', G.overheated);
+  updateLead();
   const type = G.active?.type;
   if (type === 'sniper' || type === 'mortar' || type === 'rail') {
     const p = type === 'mortar' ? landRing.position : aimPoint(new V3(), 200);
     setText('range', $('rangefinder'), `${Math.round(p.distanceTo(camera.position))} m`);
   }
+}
+
+/** Lead marker: where to aim so a flying shell meets the enemy nearest to the crosshair. */
+const _lead = new V3(), _ld = new V3();
+function updateLead() {
+  const el = $('lead'), t = G.active, d = t && TURRETS[t.type];
+  const speed = d && !d.scope && !d.silo && !['flame', 'laser', 'zap', 'rail', 'mortar', 'mine', 'pulse', 'deploy'].includes(d.kind) ? d.manual.speed : 0;
+  let best = null, score = 0.22;
+  if (speed && G.view === 'FPV' && !document.body.classList.contains('army-ctl')) {
+    camera.getWorldDirection(_fwd);
+    for (const e of G.enemies) {
+      if (!e.alive || e.buried) continue;
+      _ld.subVectors(e.center, camera.position);
+      const dist = _ld.length();
+      if (dist > t.stats.range * 2.2 || dist < 3) continue;
+      const a = _ld.divideScalar(dist).angleTo(_fwd);
+      if (a < score) { score = a; best = e; }
+    }
+  }
+  if (best) {
+    let T = best.center.distanceTo(camera.position) / speed;
+    T = _lead.copy(best.center).addScaledVector(best.vel, T).distanceTo(camera.position) / speed;
+    _lead.copy(best.center).addScaledVector(best.vel, T).project(camera);
+    // no use for a marker that sits on the enemy itself
+    _ld.copy(best.center).project(camera);
+    const dx = (_lead.x - _ld.x) * viewW() / 2, dy = (_lead.y - _ld.y) * viewH() / 2;
+    if (Math.hypot(dx, dy) < 7 || _lead.z > 1) best = null;
+    else el.style.transform = `translate(${((_lead.x + 1) / 2 * viewW()).toFixed(1)}px,${((1 - _lead.y) / 2 * viewH()).toFixed(1)}px)`;
+  }
+  el.classList.toggle('show', !!best);
 }
 
 function bump(id) {
@@ -2595,6 +2669,7 @@ function setSelected(plot) {
   for (const p of world.plots) p.selected = p === plot;
 }
 function openBuild(plot) {
+  $('quick').classList.remove('show');
   G.sheet = { kind: 'build', plot };
   setSelected(plot);
   releaseFire();
@@ -2637,7 +2712,42 @@ function refreshBuildCard() {
   }
 }
 
+/** Tap on a turret: a small menu right next to it. CONTROL first, that is what the game is about. */
+function openQuick(t) {
+  G.sheet = { kind: 'quick', turret: t, plot: t.plot };
+  setSelected(t.plot);
+  $('build-card').classList.remove('open');
+  $('turret-card').classList.remove('open');
+  document.body.classList.remove('sheet-open');
+  $('qm-name').innerHTML = `${TURRETS[t.type].name} <small>${upgradesOf(t)}/${MAX_UPGRADES}</small>`;
+  const sell = sellValue(t);
+  $('qm-sell').innerHTML = `${t.prepInvest && sell >= t.invested ? 'REFUND' : 'SELL'} <small>+${sell}</small>`;
+  $('quick').classList.add('show');
+  placeQuick();
+}
+function placeQuick() {
+  if (G.sheet?.kind !== 'quick') return;
+  const el = $('quick');
+  _proj.copy(G.sheet.plot.pos).setY(1.2).project(camera);
+  const w = el.offsetWidth, h = el.offsetHeight, x = (_proj.x + 1) / 2 * viewW(), y = (1 - _proj.y) / 2 * viewH();
+  const above = y - h - 46 > 56;
+  el.classList.toggle('below', !above);
+  const left = THREE.MathUtils.clamp(x - w / 2, 8, viewW() - w - 8);
+  el.style.left = `${left}px`;
+  el.style.top = `${THREE.MathUtils.clamp(above ? y - h - 46 : y + 34, 8, viewH() - h - 8)}px`;
+  el.style.setProperty('--ax', `${THREE.MathUtils.clamp(x - left, 18, w - 18)}px`);
+}
+function updateRangeDisc() {
+  const s = G.view === 'TOP' ? G.sheet : null;
+  rangeDisc.visible = !!s?.plot && s.kind !== 'turret';
+  if (!rangeDisc.visible) return;
+  const r = s.turret ? s.turret.stats.range : TURRETS[G.buildType].range;
+  rangeDisc.position.set(s.plot.pos.x, 0.16, s.plot.pos.z);
+  rangeDisc.scale.set(r, 1, r);
+}
+
 function openTurretCard(t) {
+  $('quick').classList.remove('show');
   G.sheet = { kind: 'turret', plot: t.plot, turret: t };
   setSelected(t.plot);
   releaseFire();
@@ -2703,6 +2813,7 @@ function renderTreeSheet(force) {
 }
 function closeSheets() {
   G.sheet = null;
+  $('quick').classList.remove('show');
   if (world) setSelected(null);
   $('build-card').classList.remove('open');
   $('turret-card').classList.remove('open');
@@ -2753,8 +2864,8 @@ function onTopTap(x, y) {
   }
   const plot = pickPlot(x, y);
   if (!plot) { closeSheets(); return; }
-  // one tap = jump straight into the turret; long-press opens its upgrades
-  if (plot.turret) enterFPV(plot.turret);
+  // first tap opens the turret's menu, a second tap on the same turret jumps straight in
+  if (plot.turret) { if (G.sheet?.kind === 'quick' && G.sheet.turret === plot.turret) enterFPV(plot.turret); else openQuick(plot.turret); }
   else openBuild(plot);
 }
 
@@ -3014,6 +3125,9 @@ function fillIcons() {
 fillIcons();
 
 const on = (id, fn) => $(id).addEventListener('click', (ev) => { ev.stopPropagation(); unlockAudio(); fn(ev); });
+on('qm-control', () => { const t = G.sheet?.turret; if (t) enterFPV(t); });
+on('qm-upgrade', () => { const t = G.sheet?.turret; if (t) openTurretCard(t); });
+on('qm-sell', () => sellTurret(G.sheet?.turret));
 on('exit-fpv', () => exitFPV());
 on('next-turret', () => nextTurret());
 on('fpv-upgrade', () => { if (G.active) openTurretCard(G.active); });
@@ -3034,7 +3148,7 @@ on('tc-target', () => {
   renderTreeSheet();
 });
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closeSheets()));
-for (const id of ['build-card', 'turret-card', 'abilities', 'fpv-corner', 'hud-left']) {
+for (const id of ['quick', 'build-card', 'turret-card', 'abilities', 'fpv-corner', 'hud-left']) {
   $(id).addEventListener('pointerdown', (ev) => ev.stopPropagation());
 }
 
@@ -3077,11 +3191,28 @@ window.addEventListener('keydown', (ev) => {
   if (ev.code === 'KeyG' && G.view !== 'MENU') useAbility(P.loadout[3]);
   if (ev.code === 'KeyF' && fpv && G.active) useGadget(G.active);
   if (ev.code === 'KeyH' && fpv && G.active) activateHyper(G.active);
-  if (ev.code === 'Escape' && G.sheet) closeSheets();
+  if (ev.code === 'Escape' && !document.pointerLockElement) goBack();
 });
 window.addEventListener('keyup', (ev) => {
   if (ev.code === 'Space') { firePointers.delete('key'); refreshFire(); }
 });
+
+/** Android back button / gesture and Escape: close the top-most thing. false = nothing left to close. */
+function goBack() {
+  if (closeTopOverlay()) return true;
+  if (G.view === 'MENU') return backToBattleTab();
+  if (G.state === STATE.GAME_OVER || G.state === STATE.VICTORY) { showMenu(); return true; }
+  if (G.paused) { pauseGame(false); return true; }
+  if (G.sheet) { closeSheets(); return true; }
+  if (G.targeting) { G.targeting = null; document.body.classList.remove('targeting'); return true; }
+  if (G.view === 'FPV' || G.view === 'TO_FPV') { exitFPV(); return true; }
+  pauseGame(true);
+  return true;
+}
+// one spare history entry catches the back gesture; at the menu root the next one leaves the app
+history.replaceState({ sl: 0 }, '');
+history.pushState({ sl: 1 }, '');
+window.addEventListener('popstate', () => { if (goBack()) history.pushState({ sl: 1 }, ''); });
 
 window.addEventListener('contextmenu', (ev) => ev.preventDefault());
 document.addEventListener('gesturestart', (ev) => ev.preventDefault());
@@ -3090,6 +3221,13 @@ document.addEventListener('touchmove', (ev) => { if (ev.touches.length > 1) ev.p
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && G.view !== 'MENU' && G.state === STATE.WAVE) pauseGame(true);
 });
+
+// Landscape only. An installed app is locked by the manifest; where the browser allows it, lock here too.
+// Held upright, a touch device shows #rotate (theme.css), so the battle waits.
+const uprightMq = matchMedia('(orientation: portrait) and (pointer: coarse)');
+function onUpright() { if (uprightMq.matches && G.view !== 'MENU' && !G.paused) pauseGame(true); }
+uprightMq.addEventListener('change', onUpright);
+try { screen.orientation?.lock?.('landscape').catch(() => {}); } catch { /* not supported */ }
 
 function onResize() {
   measureView();
@@ -3288,6 +3426,7 @@ function update(dt) {
   }
   beams.update(dt);
   rings.update(dt);
+  flashes.update(dt);
   sparks.update(dt);
   smoke.update(dt);
   flames.update(dt);
@@ -3328,6 +3467,9 @@ function frame(now) {
   const extra = Math.max(0, camera.position.length() - 50);
   scene.fog.near = fogBase[0] + extra;
   scene.fog.far = fogBase[1] + extra;
+  updateCockpit();
+  updateRangeDisc();
+  placeQuick();
   updateFpvHud();
   hudTick += raw;
   if (hudTick > 0.1 && G.view !== 'MENU') { hudTick = 0; updateHud(); }
@@ -3398,12 +3540,12 @@ window.__game = {
 
 /* ------------------------------------------------------ First-run tutorial */
 const COACH = [
-  { text: 'Tap a glowing pad next to the road to build your first turret.', next: 'build' },
+  { text: 'Tap a + pad next to the road to build your first turret.', next: 'build' },
   { text: 'Nice! Press START WAVE at the bottom. Turrets fire on their own.', next: 'wave' },
-  { text: 'Tap your turret to jump inside and take control!', next: 'fpv' },
-  { text: 'Drag the left half to aim, hold FIRE. HEADSHOTS deal ×2 and hitting legs or tank tracks slows enemies!', next: 'manualKill', alt: 'manualHit', fpvOnly: true },
-  { text: 'Great shot! Tap ⬆ (right side) to upgrade this turret from inside.', next: 'card', fpvOnly: true },
-  { text: 'Pick a node and press BUY. Then tap MAP to go back. Tip: hold a turret on the map to upgrade it.', next: 'exit' },
+  { text: 'Now the fun part: tap your turret, then CONTROL, and aim it yourself!', next: 'fpv' },
+  { text: 'Drag anywhere on the left to aim, hold FIRE. Lead moving targets with the yellow marker. Headshots deal ×2!', next: 'manualKill', alt: 'manualHit', fpvOnly: true },
+  { text: 'Great shot! Tap the ⬆ button to upgrade this turret from inside.', next: 'card', fpvOnly: true },
+  { text: 'Pick a node and press BUY. Then close it and tap the minimap to go back to the map.', next: 'exit' },
 ];
 function coachStep() {
   if (G.tut < 0 || G.view === 'MENU' || G.state === STATE.VICTORY || G.state === STATE.GAME_OVER) { setCoach(null); return; }
@@ -3626,10 +3768,6 @@ function recoilKick(kind) {
   const r = RECOIL[kind] || [0.015, 0.6];
   G.kick.p = Math.min(0.12, G.kick.p + r[0]);
   G.kick.f = Math.min(6, G.kick.f + r[1]);
-  if (r[1] >= 1.2) {
-    const f = $('muzzleflash');
-    f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
-  }
 }
 function updateKick(dt) {
   G.kick.p *= Math.exp(-dt * 12);
@@ -3901,6 +4039,7 @@ if ((P.settings.gyro || P.settings.backTap) && !(window.DeviceMotionEvent && typ
 G.vent = null;
 G.ventBuff = 0;
 function startVent() {
+  G.ventJam = false;
   const w0 = 0.5 + Math.random() * 0.25;
   G.vent = { t: 0, dur: 1.5, w0, w1: w0 + 0.13, tried: false, jam: false };
   const el = $('vent');
@@ -3936,7 +4075,7 @@ function tryVent() {
     sfx('reloadOk');
     emit('vent', { perfect: true });
   } else {
-    v.jam = true;
+    v.jam = G.ventJam = true;      // slow cooling until this overheat ends
     el.classList.add('bad');
     sfx('reloadFail');
     emit('vent', { perfect: false });
@@ -4117,9 +4256,10 @@ function updateBars() {
       const hurt = e.hp < e.maxHp - 0.5 || (e.maxShield && e.shield < e.maxShield);
       if (!hurt && !e.elite) continue;
       const k = G.enemyScale * (e.def.scale || 1);
-      const w = e.def.barW * Math.min(1.3, k), h = 0.2 * Math.min(1.3, k);
+      const near = G.view === 'TOP' ? 1 : THREE.MathUtils.clamp(e.group.position.distanceTo(camera.position) / 22, 0.22, 1);   // same size on screen up close
+      const w = e.def.barW * Math.min(1.3, k) * near, h = 0.17 * Math.min(1.3, k) * near;
       _bp.set(e.group.position.x, e.def.barY * k + (e.barLift || 0), e.group.position.z);
-      _bm.compose(_bp, _bq, _bs.set(w + 0.1, h + 0.1, 1));
+      _bm.compose(_bp, _bq, _bs.set(w + 0.1 * near, h + 0.1 * near, 1));
       barBg.setMatrixAt(n, _bm);
       barBg.setColorAt(n, _bc.set(e.elite ? e.elite.color : '#0b0d10').multiplyScalar(e.elite ? 0.55 : 1));
       const f = Math.max(0.001, e.hp / e.maxHp);
@@ -4283,7 +4423,7 @@ function bunkerTutTick() {
     BT.arrow.style.transform = `translate(${cx + dx * k}px, ${cy + dy * k}px) rotate(${Math.atan2(dy, dx) - Math.PI / 2}rad)`;
   }
 }
-const bunkerMode = () => P.settings.bunker !== false && G.tut < 0;
+const bunkerMode = () => P.settings.bunker === true && G.tut < 0;
 function setupBunker() {
   teardownBunker();
   if (!bunkerMode()) return;

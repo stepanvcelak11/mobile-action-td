@@ -164,6 +164,7 @@ export function renderMenu() {
   renderTop();
   const c = $('m-content');
   c.className = `m-content tab-${tab}`;
+  $('menu').classList.toggle('on-battle', tab === 'battle');
   if (tab === 'battle') renderBattle(c);
   else if (tab === 'armory') renderArmory(c);
   else if (tab === 'shop') renderShop(c);
@@ -1061,6 +1062,24 @@ function openOverlay(html, cls = '') {
 }
 function closeOverlay() { $('overlay').className = 'ov'; stopShowcase(); stopDemo(); detailSheet = null; }
 
+/** Back button: closes the top-most menu layer. true = something was open (or must stay open). */
+export function closeTopOverlay() {
+  const rl = document.getElementById('rl-ov');
+  if (rl) return true;                                   // an upgrade card has to be picked
+  if ($('chest-ov').classList.contains('show')) { const ok = $('chest-ok'); if (ok && ok.style.display !== 'none') ok.click(); return true; }
+  if (document.body.classList.contains('layout-edit')) { $('le-done').click(); return true; }
+  if ($('overlay').classList.contains('show')) { closeOverlay(); return true; }
+  const map = document.querySelector('#cp-map .close');
+  if (map) { map.click(); return true; }
+  return false;
+}
+export function backToBattleTab() {
+  if (tab === 'battle') return false;
+  tab = 'battle';
+  renderMenu();
+  return true;
+}
+
 let toastTimer = 0;
 export function toast(msg) {
   const el = $('toast');
@@ -1089,19 +1108,18 @@ function openSettings() {
   openOverlay(`
     <div class="settings">
       <h2>Settings</h2>
-      <div class="set-row"><span>Theme</span>${seg('theme', [['dark', 'DARK'], ['light', 'LIGHT']])}</div>
       <div class="set-row"><span>Button size</span>${seg('uiScale', [[0.85, 'S'], [1, 'M'], [1.15, 'L'], [1.3, 'XL']])}
         <div class="size-preview" aria-hidden="true"><span class="icon-btn">${uiIcon('map')}</span><span class="icon-btn up">${uiIcon('upgrade')}</span><span class="ability ready" style="--ac:#ff5a3a">${abilityIcon('strike')}</span><span class="fire-prev">FIRE</span></div>
         <small>Scales every in-game button: FIRE, abilities, tactics, the corner buttons and the menu.</small></div>
       <div class="set-row"><span>Aim sensitivity</span><input type="range" min="0.3" max="3" step="0.05" value="${s.sens}" data-range="sens"><b id="v-sens">${s.sens.toFixed(2)}×</b></div>
-      <div class="set-row"><span>Battle view</span>${seg('bunker', [[true, 'BUNKER'], [false, 'CLASSIC']])}<small>Bunker: command from a post behind the base, walk to the map table, VR seats and the wave console; a slower, longer battle. Classic: bird's-eye view.</small></div>
+      <div class="set-row"><span>Battle view</span>${seg('bunker', [[false, 'MAP'], [true, 'BUNKER']])}<small>Map: bird's-eye view, straight into the action. Bunker: walk around a command post behind the base; a slower, longer battle.</small></div>
       <div class="set-row"><span>Tilt to aim</span>${seg('gyro', [[false, 'OFF'], [true, 'ON']])}<input type="range" min="0.3" max="2.5" step="0.05" value="${s.gyroSens ?? 1}" data-range="gyroSens"><b id="v-gyroSens">${(s.gyroSens ?? 1).toFixed(2)}×</b><small>Drag for big moves, tilt the phone to fine-tune. iPhone asks once for motion access.</small></div>
       <div class="set-row"><span>Tilt direction</span>${seg('gyroInvX', [[false, 'NORMAL'], [true, 'INVERT']])}<small>Left–right turning</small>${seg('gyroInvY', [[false, 'NORMAL'], [true, 'INVERT']])}<small>Up–down</small></div>
       <div class="set-row"><span>Back tap to fire</span>${seg('backTap', [[false, 'OFF'], [true, 'ON']])}<input type="range" min="0.5" max="2" step="0.05" value="${s.backTapSens ?? 1}" data-range="backTapSens"><b id="v-backTapSens">${(s.backTapSens ?? 1).toFixed(2)}×</b><small>Knock on the back of the phone to fire a short burst (in a turret). Higher = more sensitive.</small></div>
       <div class="set-row"><span>Aim assist</span>${seg('aimAssist', [[true, 'ON'], [false, 'OFF']])}<small>The crosshair slows down a little over an enemy's head</small></div>
-      <div class="set-row"><span>Cockpit view</span>${seg('cockpit', [[true, 'ON'], [false, 'OFF']])}<small>Sit inside the turret with its frame and dashboard around you</small></div>
+      <div class="set-row"><span>Cockpit view</span>${seg('cockpit', [[true, 'ON'], [false, 'OFF']])}<small>Sit inside the turret: armoured frame and a dashboard with heat, base health and hostiles</small></div>
       <div class="set-row"><span>Sound volume</span><input type="range" min="0" max="1" step="0.05" value="${s.volume}" data-range="volume"><b id="v-volume">${Math.round(s.volume * 100)}%</b></div>
-      <div class="set-row"><span>Language</span><div class="seg" data-key="lang" data-noi18n><button class="${s.lang === 'cs' ? 'on' : ''}" data-v="cs">ČEŠTINA</button><button class="${s.lang !== 'cs' ? 'on' : ''}" data-v="en">ENGLISH</button></div></div>
+      <div class="set-row"><span>Language</span><div class="seg" data-key="lang" data-noi18n><button class="${s.lang !== 'cs' ? 'on' : ''}" data-v="en">ENGLISH</button><button class="${s.lang === 'cs' ? 'on' : ''}" data-v="cs">ČEŠTINA</button></div></div>
       <div class="set-row"><span>Voice lines</span>${seg('voice', [[true, 'ON'], [false, 'OFF']])}<small>Units and the radio call out reloads, grenades, bosses and a base under fire</small></div>
       <div class="set-row"><span>Music</span><input type="range" min="0" max="1" step="0.05" value="${s.music ?? 0.55}" data-range="music"><b id="v-music">${Math.round((s.music ?? 0.55) * 100)}%</b></div>
       <div class="set-row"><span>Graphics</span>${seg('quality', [['auto', 'AUTO'], ['low', 'LOW'], ['medium', 'MID'], ['high', 'HIGH']])}<small>LOW/MID use simpler lighting to stay sharp; HIGH = full lighting. Auto turns off shadows before lowering sharpness</small></div>
