@@ -13,10 +13,10 @@ import { sfx, sfxAt } from './audio.js';
 
 export const DEPLOY_TYPES = ['barracks', 'factory', 'helipad', 'carrier'];
 export const UNITS = {
-  soldier: { name: 'Rifleman', hp: 65, speed: 3.4, range: 8.5, dmg: 6, rate: 0.5, block: 1, air: false, hitsAir: 0.5, radius: 0.45, squad: 2, cap: 4, color: '#3a7bd5' },
-  tank: { name: 'Light Tank', hp: 360, speed: 2.3, range: 12, dmg: 28, rate: 1.7, splash: 2.2, block: 3, air: false, hitsAir: 0, radius: 1.1, squad: 1, cap: 2, color: '#3a7bd5' },
-  jet: { name: 'Jet Fighter', hp: 150, speed: 13, range: 16, dmg: 26, rate: 0.75, splash: 1.6, block: 0, air: true, hitsAir: 1, radius: 1.3, squad: 1, cap: 2, alt: 9, color: '#3a7bd5' },
-  heli: { name: 'Gunship', hp: 170, speed: 6.5, range: 13, dmg: 15, rate: 0.8, splash: 1.3, block: 0, air: true, hitsAir: 1, radius: 1.2, squad: 1, cap: 2, alt: 6.5, color: '#3a7bd5' },
+  soldier: { name: 'Rifleman', hp: 65, speed: 3.4, range: 8.5, dmg: 6, rate: 0.5, block: 1, air: false, hitsAir: 0.5, radius: 0.45, squad: 2, cap: 4, color: '#56718f' },
+  tank: { name: 'Light Tank', hp: 360, speed: 2.3, range: 12, dmg: 28, rate: 1.7, splash: 2.2, block: 3, air: false, hitsAir: 0, radius: 1.1, squad: 1, cap: 2, color: '#56718f' },
+  jet: { name: 'Jet Fighter', hp: 150, speed: 13, range: 16, dmg: 26, rate: 0.75, splash: 1.6, block: 0, air: true, hitsAir: 1, radius: 1.3, squad: 1, cap: 2, alt: 9, color: '#56718f' },
+  heli: { name: 'Gunship', hp: 170, speed: 6.5, range: 13, dmg: 15, rate: 0.8, splash: 1.3, block: 0, air: true, hitsAir: 1, radius: 1.2, squad: 1, cap: 2, alt: 6.5, color: '#56718f' },
 };
 const UNIT_OF = { barracks: 'soldier', factory: 'tank', helipad: 'heli', carrier: 'jet' };
 
@@ -42,8 +42,8 @@ function buildSoldier() {
   const g = new THREE.Group();
   const body = new THREE.Group();
   g.add(body);
-  const blue = mat('#3a7bd5'), dark = mat('#2b3644'), skin = mat('#e0b48a'), gun = mat('#2a2f36', { metalness: 0.6 });
-  const vest = mat('#2c3f57'), web = mat('#8a7a52', { metalness: 0, roughness: 0.9 }), armour = mat('#4e8fe6');
+  const blue = mat('#56718f'), dark = mat('#2b3644'), skin = mat('#e0b48a'), gun = mat('#2a2f36', { metalness: 0.6 });
+  const vest = mat('#2c3f57'), web = mat('#8a7a52', { metalness: 0, roughness: 0.9 }), armour = mat('#6d8aa8');
   add(body, new THREE.CapsuleGeometry(0.17, 0.3, 4, 14).scale(1.15, 1, 0.85), blue, 0, 0.93, 0);
   add(body, boxG(0.42, 0.34, 0.32, 0.05), vest, 0, 1.03, 0);
   add(body, boxG(0.3, 0.2, 0.06, 0.02), armour, 0, 1.08, 0.17);
@@ -91,7 +91,7 @@ function buildTank() {
   const g = new THREE.Group();
   const body = new THREE.Group();
   g.add(body);
-  const blue = mat('#3a7bd5'), dark = mat('#36424f'), light = mat('#9ab6d8', { metalness: 0.5 });
+  const blue = mat('#56718f'), dark = mat('#36424f'), light = mat('#97a3ad', { metalness: 0.5 });
   add(body, boxG(1.3, 0.45, 1.8), blue, 0, 0.55, 0);
   add(body, boxG(1.24, 0.35, 0.5), light, 0, 0.5, 0.95).rotation.x = 0.5;
   const wheels = [];
@@ -128,7 +128,7 @@ function buildHeli() {
   const g = new THREE.Group();
   const body = new THREE.Group();
   g.add(body);
-  const blue = mat('#3a7bd5'), dark = mat('#36424f'), glass = mat('#8fe3ff', { metalness: 0.2, roughness: 0.1, emissive: '#1a5a7a', emissiveIntensity: 0.6 });
+  const blue = mat('#56718f'), dark = mat('#36424f'), glass = mat('#8fe3ff', { metalness: 0.2, roughness: 0.1, emissive: '#1a5a7a', emissiveIntensity: 0.6 });
   add(body, new THREE.CapsuleGeometry(0.45, 1.1, 4, 10).rotateX(Math.PI / 2), blue, 0, 0, 0);
   add(body, new THREE.SphereGeometry(0.36, 10, 8), glass, 0, 0.1, 0.72);
   add(body, boxG(0.16, 0.18, 1.8), blue, 0, 0.12, -1.55);
@@ -160,7 +160,7 @@ function buildJet() {
   const g = new THREE.Group();
   const body = new THREE.Group();
   g.add(body);
-  const blue = mat('#3a7bd5'), grey = mat('#9aa6b2', { metalness: 0.5 }), dark = mat('#36424f'), wingM = mat('#3a7bd5', { side: THREE.DoubleSide });
+  const blue = mat('#56718f'), grey = mat('#9aa6b2', { metalness: 0.5 }), dark = mat('#36424f'), wingM = mat('#56718f', { side: THREE.DoubleSide });
   const glass = mat('#8fe3ff', { metalness: 0.2, roughness: 0.1, emissive: '#1a5a7a', emissiveIntensity: 0.6 });
   add(body, cylG(0.3, 0.42, 3.4, 10).rotateX(Math.PI / 2), blue, 0, 0, -0.1);
   add(body, new THREE.ConeGeometry(0.3, 1.2, 10).rotateX(Math.PI / 2), grey, 0, 0, 2.2);
@@ -640,7 +640,7 @@ let vmRifle = null;
 function viewModel() {
   if (vmRifle) return vmRifle;
   vmRifle = new THREE.Group();
-  const gun = mat('#2a2f36', { metalness: 0.6 }), wood = mat('#6a4a2a'), blue = mat('#3a7bd5');
+  const gun = mat('#2a2f36', { metalness: 0.6 }), wood = mat('#6a4a2a'), blue = mat('#56718f');
   add(vmRifle, new THREE.BoxGeometry(0.07, 0.09, 0.62), gun, 0, 0, -0.18, false);
   add(vmRifle, new THREE.BoxGeometry(0.06, 0.14, 0.08), gun, 0, -0.09, 0.02, false);
   add(vmRifle, new THREE.BoxGeometry(0.08, 0.1, 0.22), wood, 0, -0.02, 0.2, false);
@@ -657,7 +657,7 @@ let vmCockpit = null;
 function cockpitModel() {
   if (vmCockpit) return vmCockpit;
   vmCockpit = new THREE.Group();
-  const frame = mat('#243044', { metalness: 0.5 }), dash = mat('#151b24', { roughness: 0.8 }), trim = mat('#3a7bd5');
+  const frame = mat('#243044', { metalness: 0.5 }), dash = mat('#151b24', { roughness: 0.8 }), trim = mat('#56718f');
   add(vmCockpit, new THREE.BoxGeometry(1.7, 0.34, 0.5), dash, 0, -0.58, -0.75, false).rotation.x = -0.35;   // dashboard
   add(vmCockpit, new THREE.BoxGeometry(1.7, 0.035, 0.06), trim, 0, -0.42, -0.58, false);
   for (const sx of [-1, 1]) {

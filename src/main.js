@@ -3445,6 +3445,7 @@ let hudTick = 0;
 // 120 Hz phones (iPhone Pro) would otherwise render twice as many frames as the game needs:
 // cap at 60 fps in play and 30 fps in the menu. Shadows update on every other drawn frame.
 let lastDraw = 0, shadowFlip = false, lodT = 0, depthFixN = 0;
+let grass = null, grassOf = null;
 function frame(now) {
   requestAnimationFrame(frame);
   const cap = G.view === 'MENU' ? 1000 / 30 : 1000 / 60;
@@ -3480,6 +3481,9 @@ function frame(now) {
   updateFpvHud();
   hudTick += raw;
   if (hudTick > 0.1 && G.view !== 'MENU') { hudTick = 0; updateHud(); }
+  // seen from high above, grass blades are only noise
+  if (grassOf !== world) { grassOf = world; grass = world?.root.getObjectByName('grass'); }
+  if (grass) grass.visible = camera.position.y < 15;
   if (glowOn()) post.render(scene, camera);
   else renderer.render(scene, camera);
 }

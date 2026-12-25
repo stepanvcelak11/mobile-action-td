@@ -3,9 +3,12 @@ import * as THREE from 'three';
 import { boxG, cylG, METAL } from './shapes.js';
 import { liteKey } from './lite.js';
 import { mergeStatic, referenced } from './merge.js';
+import { cardMaterial, cardDepth, crownG, firG, palmG, grassG, rockG } from './flora.js';
 import { groundMaterial, roadTexture, roadStrip, shadeByHeight, buildClouds, buildMountains, padTexture, swirlTexture } from './surface.js';
 
 export const ROAD_WIDTH = 3.2;
+const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const ROUGH = { STANDARD: '', SURF: 4 }, STONE = { STANDARD: '', SURF: 3 };   // surface shaders, see lite.js
 const SAMPLES = 400;
 
 export function mulberry(seed) {
@@ -115,6 +118,9 @@ function buildGround(roadDist, theme) {
     pos.setY(i, y);
     const n = 0.5 + 0.5 * Math.sin(x * 0.37 + Math.cos(z * 0.23) * 2.1) * Math.cos(z * 0.29 - x * 0.07);
     c.copy(A).lerp(B, n);
+    // bare, dry patches break up the lawn
+    const b = Math.sin(x * 0.21 + 1.3) * Math.sin(z * 0.27 + x * 0.11) + 0.5 * Math.sin(x * 0.63 + z * 0.41) * Math.sin(z * 0.57 - 1);
+    if (b > 0.35) c.lerp(dirt, Math.min(0.5, (b - 0.35) * 0.75));
     const d = roadDist(x, z);
     // worn verge that melts into the field
     if (d < 4.6) { const k = 1 - Math.max(0, d - 1.4) / 3.2; c.lerp(dirt, 0.62 * k * k * (3 - 2 * k)); }
@@ -185,7 +191,7 @@ function decorGeometries(kind) {
   const trunk = new THREE.CylinderGeometry(0.14, 0.2, 0.9, 5);
   trunk.translate(0, 0.45, 0);
   if (kind === 'cactus') {
-    const body = new THREE.CylinderGeometry(0.28, 0.32, 2.2, 7);
+    const body = new THREE.CylinderGeometry(0.24, 0.32, 2.2, 14);
     body.translate(0, 1.1, 0);
     const arm1 = new THREE.CylinderGeometry(0.17, 0.19, 0.9, 6);
     arm1.translate(0.52, 1.35, 0);
@@ -197,7 +203,7 @@ function decorGeometries(kind) {
     const arm2b = new THREE.CylinderGeometry(0.15, 0.15, 0.45, 6);
     arm2b.rotateZ(Math.PI / 2);
     arm2b.translate(-0.28, 1.28, 0);
-    return { a: body, b: mergeGeos([arm1, arm1b, arm2, arm2b]), aColor: '#4f8a4a', bColors: ['#5b9a52', '#4a8446', '#679e55'] };
+    return { a: body, b: mergeGeos([arm1, arm1b, arm2, arm2b]), aColor: '#5c7346', bColors: ['#647b4c', '#566c42', '#6e8352'] };
   }
   if (kind === 'obsidian') {
     const spike = new THREE.ConeGeometry(0.7, 3.2, 5);
@@ -208,12 +214,10 @@ function decorGeometries(kind) {
     return { a: shard, b: spike, aColor: '#1a1418', bColors: ['#231b22', '#2c2029', '#1b1519'] };
   }
   if (kind === 'shrub') {
-    const bush = new THREE.IcosahedronGeometry(0.7, 0);
-    bush.scale(1.2, 0.7, 1.1);
-    bush.translate(0, 0.4, 0);
+    const bush = crownG([[0, 0.42, 0, 0.5], [0.45, 0.32, 0.15, 0.34]], 16, 0.52);
     const twig = new THREE.CylinderGeometry(0.05, 0.08, 0.5, 4);
     twig.translate(0, 0.25, 0);
-    return { a: twig, b: bush, aColor: '#5a3a22', bColors: ['#7a8a3a', '#8a7a3a', '#6a7a32'] };
+    return { a: twig, b: bush, card: 'leaf', aColor: '#5a3a22', bColors: ['#7a8a3a', '#8a7a3a', '#6a7a32'] };
   }
   if (kind === 'deadtree') {
     const t = new THREE.CylinderGeometry(0.12, 0.28, 3.2, 5);
@@ -234,17 +238,7 @@ function decorGeometries(kind) {
       s.translate(i * 0.12, 0.4 + i * 0.78, 0);
       segs.push(s);
     }
-    const fronds = [];
-    for (let i = 0; i < 6; i++) {
-      const f = new THREE.ConeGeometry(0.28, 1.9, 4);
-      f.scale(1, 1, 0.25);
-      f.translate(0, 0.95, 0);
-      f.rotateZ(1.25);
-      f.rotateY((i / 6) * Math.PI * 2);
-      f.translate(0.48, 3.25, 0);
-      fronds.push(f);
-    }
-    return { a: mergeGeos(segs), b: mergeGeos(fronds), aColor: '#7a5a3a', bColors: ['#3f8a3a', '#4f9a3a', '#5aa648', '#357a30'] };
+    return { a: mergeGeos(segs), b: palmG(0.42, 3.15), card: 'frond', aColor: '#75624a', bColors: ['#7f9a4a', '#92a650', '#a2b05c', '#718c44'] };
   }
   if (kind === 'lamp') {
     const post = new THREE.CylinderGeometry(0.07, 0.1, 3.4, 5);
@@ -253,17 +247,16 @@ function decorGeometries(kind) {
     head.translate(0.2, 3.4, 0);
     return { a: post, b: head, aColor: '#3a3a48', bColors: ['#ffe8a0', '#9ad8ff', '#ff9ad0'], glow: true };
   }
-  const t1 = new THREE.ConeGeometry(1.0, 1.4, 7); t1.translate(0, 1.35, 0);
-  const t2 = new THREE.ConeGeometry(0.78, 1.2, 7); t2.translate(0, 2.0, 0);
-  const t3 = new THREE.ConeGeometry(0.52, 1.0, 7); t3.translate(0, 2.6, 0);
-  const crown = shadeByHeight(mergeGeos([t1, t2, t3]));
-  if (kind === 'snowpine') return { a: trunk, b: crown, aColor: '#5a4632', bColors: ['#e9f1f7', '#dbe8f1', '#cfe0d8', '#3f6b52'] };
-  return { a: trunk, b: crown, aColor: '#6b4a2b', bColors: ['#3c8a48', '#4a9a4a', '#37804c', '#5aa54a', '#448a3c'] };
+  const crown = firG();
+  trunk.dispose();
+  const stem = new THREE.CylinderGeometry(0.03, 0.15, 3.1, 6); stem.translate(0, 1.55, 0);
+  if (kind === 'snowpine') return { a: stem, b: crown, card: 'needle', aColor: '#4e4236', bColors: ['#c9d4d8', '#a9b8b8', '#7f9488', '#4d6656'] };
+  return { a: stem, b: crown, card: 'needle', aColor: '#57452f', bColors: ['#5f7d45', '#6c8848', '#557549', '#7c924e', '#648046'] };
 }
 
 function buildDecor(root, roadDist, plotPositions, basePos, theme, rand, paths) {
   const geos = decorGeometries(theme.decor);
-  const rockG = new THREE.DodecahedronGeometry(0.6, 0);
+  const rockGeo = rockG(0.68, 3);
   const trees = [];
   const rocks = [];
   let guard = 0;
@@ -292,16 +285,17 @@ function buildDecor(root, roadDist, plotPositions, basePos, theme, rand, paths) 
     if (rocks.length < 45 && rand() < 0.3) rocks.push([x, y, z]);
     else if (trees.length < treeMax && (!inner || rand() < 0.35)) trees.push([x, y, z]);
   }
-  const aM = new THREE.MeshStandardMaterial({ color: geos.aColor, flatShading: true, roughness: 1 });
-  const bM = geos.glow
+  const aM = new THREE.MeshStandardMaterial({ color: geos.aColor, roughness: 1, defines: { ...ROUGH } });
+  const bM = geos.card ? new THREE.Material() : geos.glow
     ? new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })
     : new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: !!geos.b.attributes.color, flatShading: true, roughness: 0.9 });
-  const rockM = new THREE.MeshStandardMaterial({ color: theme.rock, flatShading: true, roughness: 1 });
+  const rockM = new THREE.MeshStandardMaterial({ color: theme.rock, roughness: 1, defines: { ...ROUGH } });
   const sway = { pine: 0.05, snowpine: 0.035, shrub: 0.07, deadtree: 0.03, cactus: 0.008 }[theme.decor] || 0;
-  if (sway) { addWind(aM, sway); if (!geos.glow) addWind(bM, sway); }
+  if (sway) { addWind(aM, sway); if (!geos.glow && !geos.card) addWind(bM, sway); }
   const aI = new THREE.InstancedMesh(geos.a, aM, Math.max(1, trees.length));
-  const bI = new THREE.InstancedMesh(geos.b, bM, Math.max(1, trees.length));
-  const rockI = new THREE.InstancedMesh(rockG, rockM, Math.max(1, rocks.length));
+  const bI = new THREE.InstancedMesh(geos.b, geos.card ? cardMaterial(geos.card, addWind, sway || 0.03) : bM, Math.max(1, trees.length));
+  if (geos.card) bI.customDepthMaterial = cardDepth(geos.card);
+  const rockI = new THREE.InstancedMesh(rockGeo, rockM, Math.max(1, rocks.length));
   aI.count = bI.count = trees.length;
   rockI.count = rocks.length;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3();
@@ -317,8 +311,8 @@ function buildDecor(root, roadDist, plotPositions, basePos, theme, rand, paths) 
   });
   rocks.forEach(([x, y, z], i) => {
     const k = 0.4 + rand() * 0.9;
-    q.setFromEuler(e.set(rand() * 3, rand() * 3, rand() * 3));
-    m.compose(v.set(x, y + k * 0.2, z), q, s.set(k * 1.3, k * 0.8, k));
+    q.setFromEuler(e.set((rand() - 0.5) * 0.5, rand() * 6.28, (rand() - 0.5) * 0.5));
+    m.compose(v.set(x, y + k * 0.12, z), q, s.set(k * 1.3, k * 0.8, k));
     rockI.setMatrixAt(i, m);
   });
   for (const im of [aI, bI, rockI]) {
@@ -332,15 +326,16 @@ function buildDecor(root, roadDist, plotPositions, basePos, theme, rand, paths) 
 // Grass tufts, leafy trees, bushes and roadside fences / kerb stones. Everything is instanced, so the
 // whole pass costs about six draw calls whatever the map size.
 const TUFTS = {
-  pine: { n: 700, cols: ['#4f8a2e', '#6aa03a', '#86b848', '#3f7a2a'], h: 1 },
-  snowpine: { n: 220, cols: ['#8a9a7a', '#a8b49a', '#6f8062'], h: 0.8 },
-  cactus: { n: 260, cols: ['#c8b070', '#b89a5a', '#d8c088'], h: 0.8 },
-  shrub: { n: 300, cols: ['#b89a5a', '#a0883e', '#c8a060'], h: 0.8 },
-  deadtree: { n: 520, cols: ['#5a6a30', '#4a5a28', '#6a7a3a', '#3a4a22'], h: 1.4 },
+  pine: { n: 2600, cols: ['#8fa04c', '#a3a95a', '#b8b26c', '#7f9446'], h: 1 },
+  snowpine: { n: 170, cols: ['#c8c4a4', '#d8d6c0', '#b4b498'], h: 0.75 },
+  cactus: { n: 170, cols: ['#e8d49a', '#dcc284', '#f0dca8'], h: 0.8 },
+  shrub: { n: 300, cols: ['#d8bc7a', '#c8a45e', '#e0c080'], h: 0.8 },
+  deadtree: { n: 1500, cols: ['#8c9450', '#7c8848', '#a0a05c', '#6e7a42'], h: 1.3 },
+  palm: { n: 1500, cols: ['#8f9854', '#a0a25e', '#7c8a4a'], h: 1 },
 };
 const BUSH = {
-  pine: ['#3f8a34', '#4f9a3a', '#2f7a30', '#5aa848'],
-  snowpine: ['#dfe9f0', '#cfdde6', '#4a7050'],
+  pine: ['#76904a', '#889a50', '#64804a', '#98a25c'],
+  snowpine: ['#c4cfd2', '#a3b0ae', '#5f7464'],
   deadtree: ['#3a4a28', '#4a5a30', '#2e3a20'],
   shrub: ['#8a8a3a', '#7a6a32'],
 };
@@ -363,21 +358,13 @@ function buildDetail(root, roadDist, plotPositions, basePos, theme, rand, paths,
   // grass tufts: four thin blades fanned out
   const tuft = TUFTS[kind];
   if (tuft) {
-    const blades = [];
-    for (let b = 0; b < 4; b++) {
-      const g = new THREE.ConeGeometry(0.05, 0.55 * tuft.h, 3);
-      g.translate(0, 0.27 * tuft.h, 0);
-      g.rotateZ((b - 1.5) * 0.28);
-      g.rotateY(b * 1.3);
-      blades.push(g);
-    }
-    const geo = mergeGeos(blades);
-    const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: true, roughness: 1 });
-    addWind(mat, 0.9);
-    const im = new THREE.InstancedMesh(geo, mat, tuft.n);
+    const geo = grassG(COARSE ? 1.15 : 0.95, 0.46 * tuft.h, COARSE ? 2 : 3);
+    const mat = cardMaterial('grass', addWind, 0.35);
+    const total = COARSE ? Math.round(tuft.n * 0.6) : tuft.n;
+    const im = new THREE.InstancedMesh(geo, mat, total);
     const cols = toCols(tuft.cols);
     let k = 0, guard = 0;
-    while (k < tuft.n && guard++ < tuft.n * 8) {
+    while (k < total && guard++ < total * 8) {
       // denser along the road verges, where the camera looks most
       const near = rand() < 0.45;
       let x, z;
@@ -395,21 +382,20 @@ function buildDetail(root, roadDist, plotPositions, basePos, theme, rand, paths,
       im.setMatrixAt(k, m); paint(im, cols, k); k++;
     }
     finish(im, k, false);
+    im.receiveShadow = !COARSE;
+    im.name = 'grass';
   }
 
   // leafy trees mixed into the pine woods (grass themes)
   if (kind === 'pine') {
     const n = 34;
     const trunk = new THREE.CylinderGeometry(0.13, 0.22, 1.6, 6); trunk.translate(0, 0.8, 0);
-    const b1 = new THREE.IcosahedronGeometry(1.0, 1); b1.translate(0, 2.1, 0);
-    const b2 = new THREE.IcosahedronGeometry(0.72, 1); b2.translate(0.55, 2.5, 0.2);
-    const b3 = new THREE.IcosahedronGeometry(0.62, 1); b3.translate(-0.45, 2.55, -0.25);
-    const crown = shadeByHeight(mergeGeos([b1, b2, b3]));
-    const tM = new THREE.MeshStandardMaterial({ color: '#6b4a2b', flatShading: true, roughness: 1 });
-    const cM = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, flatShading: true, roughness: 0.85 });
-    addWind(cM, 0.04);
+    const crown = crownG([[0, 2.25, 0, 1.0], [0.62, 2.5, 0.25, 0.7], [-0.52, 2.65, -0.3, 0.66], [0.05, 2.0, -0.65, 0.6]], 26, 0.74);
+    const tM = new THREE.MeshStandardMaterial({ color: '#5e4c38', roughness: 1, defines: { ...ROUGH } });
+    const cM = cardMaterial('leaf', addWind, 0.04);
     const tI = new THREE.InstancedMesh(trunk, tM, n), cI = new THREE.InstancedMesh(crown, cM, n);
-    const cols = toCols(['#4f9a3a', '#62ac44', '#3f8a36', '#78b84e', '#e0a030']);
+    cI.customDepthMaterial = cardDepth('leaf');
+    const cols = toCols(['#7b9646', '#8ea44e', '#6a8841', '#a0aa5a', '#c49a44']);
     let k = 0, guard = 0;
     while (k < n && guard++ < 3000) {
       const x = (rand() - 0.5) * 115, z = (rand() - 0.5) * 95;
@@ -430,12 +416,9 @@ function buildDetail(root, roadDist, plotPositions, basePos, theme, rand, paths,
   const bush = BUSH[kind];
   if (bush) {
     const n = 70;
-    const a = new THREE.IcosahedronGeometry(0.55, 0); a.scale(1, 0.75, 1); a.translate(0, 0.3, 0);
-    const b = new THREE.IcosahedronGeometry(0.42, 0); b.scale(1, 0.8, 1); b.translate(0.45, 0.25, 0.15);
-    const c = new THREE.IcosahedronGeometry(0.38, 0); c.translate(-0.35, 0.22, -0.2);
-    const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, flatShading: true, roughness: 0.9 });
-    addWind(mat, 0.06);
-    const im = new THREE.InstancedMesh(shadeByHeight(mergeGeos([a, b, c]), 0.7, 1.2), mat, n);
+    const mat = cardMaterial('leaf', addWind, 0.06);
+    const im = new THREE.InstancedMesh(crownG([[0, 0.3, 0, 0.5], [0.48, 0.24, 0.16, 0.36], [-0.4, 0.2, -0.2, 0.34]], 15, 0.46, 8), mat, n);
+    im.customDepthMaterial = cardDepth('leaf');
     const cols = toCols(bush);
     let k = 0, guard = 0;
     while (k < n && guard++ < 2500) {
@@ -477,10 +460,10 @@ function buildDetail(root, roadDist, plotPositions, basePos, theme, rand, paths,
     }
   });
   const wood = fence === 'wood';
-  const postG = wood ? new THREE.BoxGeometry(0.14, 1.05, 0.14) : new THREE.DodecahedronGeometry(0.28, 0);
+  const postG = wood ? new THREE.BoxGeometry(0.14, 1.05, 0.14) : rockG(0.32, 5, 1);
   postG.translate(0, wood ? 0.52 : 0.12, 0);
-  const col = wood ? (kind === 'deadtree' ? '#4a3e2e' : kind === 'snowpine' ? '#6a5540' : '#8a6238') : theme.rock;
-  const postM = new THREE.MeshStandardMaterial({ color: col, flatShading: true, roughness: 1 });
+  const col = wood ? (kind === 'deadtree' ? '#4a3e2e' : kind === 'snowpine' ? '#6a5540' : '#7a6650') : theme.rock;
+  const postM = new THREE.MeshStandardMaterial({ color: col, roughness: 1, defines: { ...ROUGH } });
   const pI = new THREE.InstancedMesh(postG, postM, Math.max(1, posts.length));
   posts.forEach(([x, y, z, r], i) => {
     const k1 = wood ? 1 : 0.7 + rand() * 0.6;
@@ -509,7 +492,7 @@ function buildPortal(path) {
   const p0 = path.pts[0], p1 = path.pts[4];
   g.position.copy(p0);
   g.lookAt(p1.x, 0, p1.z);
-  const stoneM = new THREE.MeshStandardMaterial({ color: '#59606e', flatShading: true, roughness: 0.8 });
+  const stoneM = new THREE.MeshStandardMaterial({ color: '#5a5c5e', roughness: 0.9, defines: { ...STONE } });
   for (const sx of [-2.4, 2.4]) {
     const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 4.4, 0.8), stoneM);
     pillar.position.set(sx, 2.2, 0);
@@ -541,9 +524,9 @@ function buildBase(path) {
   const dir = new THREE.Vector3().subVectors(end, prev).normalize();
   g.position.set(end.x + dir.x * 1.6, 0, end.z + dir.z * 1.6);
   g.lookAt(prev.x, 0, prev.z);
-  const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0.1, defines: { ...METAL }, ...o });
-  const wallM = M('#c3baa6'), stoneM = M('#968d7c'), darkM = M('#434d5a', { metalness: 0.4, roughness: 0.5 });
-  const roofM = M('#2c74b8', { roughness: 0.45 }), goldM = M('#e8ab2e', { metalness: 0.5, roughness: 0.35 });
+  const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.05, defines: { ...METAL }, ...o });
+  const wallM = M('#a89d88', { defines: { ...STONE } }), stoneM = M('#857b6a', { defines: { ...STONE } }), darkM = M('#434d5a', { metalness: 0.4, roughness: 0.5 });
+  const roofM = M('#4a6078', { roughness: 0.7, defines: { ...STONE } }), goldM = M('#a8843e', { metalness: 0.5, roughness: 0.45 });
   const add = (geo, mat, x, y, z) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
@@ -661,12 +644,12 @@ export function buildWorld(map, theme) {
     const a = (k / 6) * Math.PI * 2;
     return new THREE.CylinderGeometry(0.13, 0.15, 0.14, 6).translate(Math.sin(a) * 1.62, 0.25, Math.cos(a) * 1.62);
   })]);
-  const land = new THREE.Color(theme.rock).lerp(new THREE.Color('#d5d9dc'), 0.55);
-  const padM = new THREE.MeshStandardMaterial({ color: land, roughness: 0.9, metalness: 0.05, flatShading: true });
+  const land = new THREE.Color(theme.rock).lerp(new THREE.Color('#8f8a80'), 0.6);
+  const padM = new THREE.MeshStandardMaterial({ color: land, roughness: 0.95, metalness: 0, flatShading: true, defines: { ...ROUGH } });
   const innerGeo = new THREE.CircleGeometry(1.4, 6).rotateZ(Math.PI / 6).rotateX(-Math.PI / 2);
   const innerM = new THREE.MeshStandardMaterial({ color: '#59636e', map: padTexture(), roughness: 0.8, metalness: 0.1 });
   const plusGeo = mergeGeos([new THREE.BoxGeometry(0.95, 0.05, 0.24), new THREE.BoxGeometry(0.24, 0.05, 0.95)]);
-  const ringGeo = new THREE.RingGeometry(2.0, 2.2, 6).rotateZ(Math.PI / 6).rotateX(-Math.PI / 2);
+  const ringGeo = new THREE.RingGeometry(2.02, 2.12, 6).rotateZ(Math.PI / 6).rotateX(-Math.PI / 2);
   // All pads, inner rings and glow rings are drawn as three instanced meshes (3 draw calls for
   // every pad on the map). Each plot keeps an invisible pad mesh only so taps can raycast it.
   const nP = plotPositions.length;
@@ -808,20 +791,44 @@ function buildPools(root, roadDist, plotPositions, basePos, rand, spec) {
     if (plotPositions.some((q) => Math.hypot(q.x - x, q.z - z) < r + 2.6)) continue;
     if (Math.hypot(basePos.x - x, basePos.z - z) < r + 5.5) continue;
     if (pools.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + r + 1)) continue;
+    let dry = true;                              // the hills would cut through the water
+    for (let a = 0; a < 6.28; a += 0.5) if (hillY(x + Math.cos(a) * (r + 0.8), z + Math.sin(a) * (r + 0.8)) > 0.03) dry = false;
+    if (!dry) continue;
     pools.push({ x, z, r });
   }
-  const rimM = new THREE.MeshStandardMaterial({ color: spec.rim ? '#1a1214' : '#5a4a36', flatShading: true, roughness: 1 });
+  const rimM = new THREE.MeshStandardMaterial({ color: spec.rim ? '#1a1214' : '#5a4a36', roughness: 1, defines: { ...ROUGH } });
+  // clear the vegetation that was planted where the water is
+  const m4 = new THREE.Matrix4();
+  for (const o of root.children) {
+    if (!o.isInstancedMesh || o.frustumCulled === false) continue;
+    for (let i = 0; i < o.count; i++) {
+      o.getMatrixAt(i, m4);
+      const X = m4.elements[12], Z = m4.elements[14];
+      if (pools.some((p) => Math.hypot(p.x - X, p.z - Z) < p.r + 0.5)) { m4.makeScale(0, 0, 0); m4.elements[13] = -50; o.setMatrixAt(i, m4); }
+    }
+  }
+  // uneven shoreline; the water gets darker towards the middle
+  const shore = (g, p, water) => {
+    const a = g.attributes.position, col = [];
+    for (let i = 0; i < a.count; i++) {
+      const x = a.getX(i), y = a.getY(i), t = Math.atan2(y, x), k = 1 + 0.09 * Math.sin(t * 3 + p.x) + 0.05 * Math.sin(t * 5 + p.z);
+      a.setX(i, x * k); a.setY(i, y * k);
+      const d = Math.hypot(x, y) / p.r, l = spec.glow ? 1 : 0.42 + 0.5 * d * d; col.push(l, l, l);
+    }
+    if (water) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); else g.computeVertexNormals();
+    return g;
+  };
   for (const p of pools) {
     const mat = spec.glow
-      ? new THREE.MeshBasicMaterial({ color: spec.color, toneMapped: false })
-      : new THREE.MeshStandardMaterial({ color: spec.color, roughness: 0.12, metalness: 0.35, transparent: true, opacity: 0.88 });
+      ? new THREE.MeshBasicMaterial({ color: spec.color, vertexColors: true, toneMapped: false })
+      : new THREE.MeshStandardMaterial({ color: spec.color, roughness: 0.12, metalness: 0.35, vertexColors: true, transparent: true, opacity: 0.88 });
     mats.push(mat);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(p.r, 14), mat);
+    const disc = new THREE.Mesh(shore(new THREE.CircleGeometry(p.r, 40), p, true), mat);
     disc.rotation.x = -Math.PI / 2;
     disc.position.set(p.x, 0.04, p.z);
     disc.receiveShadow = !spec.glow;
     root.add(disc);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(p.r + 0.1, 0.22, 4, 14), rimM);
+    const rim = new THREE.Mesh(shore(new THREE.TorusGeometry(p.r + 0.1, 0.26, 5, 40), p), rimM);
     rim.rotation.x = -Math.PI / 2;
     rim.position.set(p.x, 0.04, p.z);
     rim.receiveShadow = true;
@@ -863,7 +870,7 @@ function buildPools(root, roadDist, plotPositions, basePos, rand, spec) {
 let stdCache = new Map();
 const std = (color, o = {}) => {
   const k = color + JSON.stringify(o);
-  if (!stdCache.has(k)) stdCache.set(k, new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.8, ...o }));
+  if (!stdCache.has(k)) stdCache.set(k, new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.95, defines: { STANDARD: '', SURF: 5 }, ...o }));
   return stdCache.get(k);
 };
 function mesh(parent, geo, mat, x, y, z, shadow = true) {
@@ -887,8 +894,8 @@ function buildLandmark(root, kind, rand, theme) {
     const g = new THREE.Group();
     g.position.set(35, 0, -22);
     g.rotation.y = -0.6;
-    mesh(g, new THREE.CylinderGeometry(1.3, 2.1, 8, 8), std('#efe6d6'), 0, 4, 0);
-    mesh(g, new THREE.ConeGeometry(1.7, 2.2, 8), std('#9a3a2a'), 0, 9.1, 0);
+    mesh(g, new THREE.CylinderGeometry(1.3, 2.1, 8, 20), std('#b9ad98', { defines: { ...STONE }, flatShading: false }), 0, 4, 0);
+    mesh(g, new THREE.ConeGeometry(1.7, 2.2, 20), std('#6e4a3a', { flatShading: false }), 0, 9.1, 0);
     const blades = new THREE.Group();
     blades.position.set(0, 7.6, 1.8);
     g.add(blades);
@@ -933,15 +940,15 @@ function buildLandmark(root, kind, rand, theme) {
       }
     }
   } else if (kind === 'mushrooms') {
-    const capM = new THREE.MeshStandardMaterial({ color: '#8fe04a', emissive: '#4fa02a', emissiveIntensity: 1.2, flatShading: true, roughness: 0.5 });
-    const capM2 = new THREE.MeshStandardMaterial({ color: '#c07aff', emissive: '#7a2ad0', emissiveIntensity: 1.2, flatShading: true, roughness: 0.5 });
+    const capM = new THREE.MeshStandardMaterial({ color: '#8a7a4c', emissive: '#4a5a20', emissiveIntensity: 0.25, roughness: 0.8, defines: { ...ROUGH } });
+    const capM2 = new THREE.MeshStandardMaterial({ color: '#8a5648', emissive: '#4a2040', emissiveIntensity: 0.25, roughness: 0.8, defines: { ...ROUGH } });
     const stemM = std('#d8d0b8');
     for (let i = 0; i < 16; i++) {
       const [x, z] = onEdge(rand, 32);
       const s = 1.5 + rand() * 3;
       const y0 = hillish(x, z);
-      mesh(root, new THREE.CylinderGeometry(0.25 * s, 0.35 * s, 2.2 * s, 7), stemM, x, y0 + 1.1 * s, z);
-      const cap = mesh(root, new THREE.SphereGeometry(1.1 * s, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), i % 3 ? capM : capM2, x, y0 + 2.1 * s, z);
+      mesh(root, new THREE.CylinderGeometry(0.25 * s, 0.35 * s, 2.2 * s, 12), stemM, x, y0 + 1.1 * s, z);
+      const cap = mesh(root, new THREE.SphereGeometry(1.1 * s, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), i % 3 ? capM : capM2, x, y0 + 2.1 * s, z);
       cap.castShadow = true;
     }
   } else if (kind === 'volcano') {
@@ -1104,19 +1111,19 @@ function buildLava(root, lava, paths) {
 
 function buildFlowers(root, roadDist, plotPositions, rand) {
   const n = 380;
-  const geo = new THREE.IcosahedronGeometry(0.1, 0);
+  const geo = new THREE.IcosahedronGeometry(0.055, 0);
   geo.scale(1, 0.5, 1);
   const fm = new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: true, roughness: 0.8 });
   addWind(fm, 1.2, true);
   const im = new THREE.InstancedMesh(geo, fm, n);
-  const cols = ['#ffd24a', '#ff7ab0', '#ffffff', '#b58aff', '#ff6a4a'].map((c) => new THREE.Color(c));
+  const cols = ['#d8bc5a', '#e8e4d8', '#e8e4d8', '#a894c0', '#c86a58'].map((c) => new THREE.Color(c));
   const m = new THREE.Matrix4();
   let k = 0, guard = 0;
   while (k < n && guard++ < 8000) {
     const x = (rand() - 0.5) * 80, z = (rand() - 0.5) * 60;
     if (roadDist(x, z) < ROAD_WIDTH + 0.8) continue;
     if (plotPositions.some((q) => Math.hypot(q.x - x, q.z - z) < 2.3)) continue;
-    m.makeTranslation(x, 0.06, z);
+    m.makeTranslation(x, 0.14, z);
     im.setMatrixAt(k, m);
     im.setColorAt(k, cols[k % cols.length]);
     k++;

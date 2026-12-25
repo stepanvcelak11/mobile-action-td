@@ -44,16 +44,17 @@ export function groundTexture(decor) {
   g.fillRect(0, 0, S, S);
   blotches(g, S, r, 46, 40, 120, ['rgba(255,255,255,0.20)', 'rgba(110,110,110,0.20)']);
   if (kind === 'grass') {
-    for (let i = 0; i < 5200; i++) {
-      const len = 5 + r() * 11, a = -Math.PI / 2 + (r() - 0.5) * 1.5, l = r();
-      g.strokeStyle = l < 0.5 ? `rgba(70,80,50,${0.10 + r() * 0.22})` : `rgba(255,255,225,${0.10 + r() * 0.25})`;
-      g.lineWidth = 1 + r() * 1.4;
+    blotches(g, S, r, 90, 8, 34, ['rgba(255,240,200,0.22)', 'rgba(60,62,48,0.22)']);
+    for (let i = 0; i < 9000; i++) {
+      const len = 3 + r() * 7, a = r() * 6.283, l = r();
+      g.strokeStyle = l < 0.5 ? `rgba(58,62,40,${0.08 + r() * 0.2})` : `rgba(255,248,215,${0.08 + r() * 0.2})`;
+      g.lineWidth = 0.8 + r();
       wrapped(S, r() * S, r() * S, 18, (x, y) => { g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke(); });
     }
   } else if (kind === 'sand') {
     for (let k = 0; k < 32; k++) {
       const y0 = (k / 32) * S, amp = 5 + r() * 3;
-      for (const [dy, col] of [[0, 'rgba(255,250,235,0.32)'], [4, 'rgba(110,85,60,0.20)']]) {
+      for (const [dy, col] of [[0, 'rgba(255,250,235,0.16)'], [4, 'rgba(110,85,60,0.10)']]) {
         g.strokeStyle = col; g.lineWidth = 3;
         g.beginPath();
         for (let x = 0; x <= S; x += 8) g.lineTo(x, y0 + dy + Math.sin((x / S) * Math.PI * 4 + k * 0.7) * amp);

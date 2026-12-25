@@ -165,7 +165,7 @@ export function buildScout(color = '#c7d43a') {
   const k = kit();
   // abdomen (segmented) + thorax
   k.add(sph(0.5, 14, 9), shell, [0, 0.58, -0.28], [0, 0, 0], [1, 0.62, 1.05]);
-  for (let i = 0; i < 3; i++) k.add(torus(0.42 - i * 0.07, 0.045, 4, 12), band, [0, 0.6 + i * 0.03, -0.55 + i * 0.28], [Math.PI / 2 + 0.2, 0, 0], [1, 1, 0.65]);
+  for (const [dz, r] of [[-0.36, 0.36], [-0.16, 0.47], [0.08, 0.485]]) k.add(torus(r, 0.04, 4, 14), band, [0, 0.58, -0.28 + dz], [0, 0, 0], [1, 0.62, 1]);
   k.add(sph(0.36, 12, 8), shell, [0, 0.6, 0.3], [0, 0, 0], [1.1, 0.7, 1]);
   // wing cases: two darker shells over the abdomen with a gap down the middle
   for (const sx of [-1, 1]) k.add(sph(0.42, 10, 6), band, [sx * 0.17, 0.63, -0.36], [0.08, sx * 0.16, sx * -0.18], [0.72, 0.62, 1.12]);

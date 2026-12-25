@@ -826,9 +826,14 @@ function chassis(root, yaw, kind, M) {
 }
 const PAINT = new Map();
 /** Factory look: the turret's colour, slightly dusty. Skins paint the hull themselves. */
+// matt field paint: the turret's hue, faded and darkened
+function fieldPaint(color) {
+  const h = new THREE.Color(color).getHSL({});
+  return `#${new THREE.Color().setHSL(h.h, Math.min(h.s, 0.85) * 0.78, 0.13 + h.l * 0.31).getHexString()}`;
+}
 function paintOf(color, sk) {
   if (sk !== SKINS.factory) return sk.steel;
-  if (!PAINT.has(color)) PAINT.set(color, `#${new THREE.Color(color).lerp(new THREE.Color(sk.steel), 0.14).multiplyScalar(0.84).getHexString()}`);
+  if (!PAINT.has(color)) PAINT.set(color, fieldPaint(color));
   return PAINT.get(color);
 }
 
@@ -838,13 +843,13 @@ export function createTurret(type, color, skinId = 'factory') {
   const metal = sk.metal || 0;
   const glowLight = sk.glow ? { emissive: sk.glow, emissiveIntensity: 0.35 } : {};
   const M = {
-    steel: mat(sk.steel, { metalness: metal || 0.45, roughness: metal ? 0.28 : 0.45 }),
+    steel: mat(sk.steel, { metalness: metal || 0.45, roughness: metal ? 0.28 : 0.62 }),
     steelDark: mat(sk.dark, { metalness: metal || 0.5, roughness: 0.5 }),
     steelLight: mat(sk.light, { metalness: metal || 0.55, roughness: 0.35, ...glowLight }),
-    paint: mat(paintOf(color, sk), { metalness: metal || 0.2, roughness: metal ? 0.28 : 0.5 }),
+    paint: mat(paintOf(color, sk), { metalness: metal || 0.2, roughness: metal ? 0.28 : 0.78 }),
     band: sk.glow
       ? mat(sk.band, { metalness: 0.2, roughness: 0.4, emissive: sk.glow, emissiveIntensity: 2.4 })
-      : mat(sk.band || color, { metalness: 0.2, roughness: 0.6 }),
+      : mat(sk.band || paintOf(color, sk), { metalness: 0.2, roughness: 0.75 }),
   };
 
   const yaw = new THREE.Group();

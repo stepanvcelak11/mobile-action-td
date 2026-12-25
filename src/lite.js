@@ -12,7 +12,8 @@ import * as THREE from 'three';
 const std = THREE.ShaderLib.physical;
 
 // Surface detail for models (material.defines.SURF, see shapes.js), in both shading modes:
-//   1 = plated metal: panel seams, slight tint per plate, wear; 2 = hide: mottled skin, darker belly.
+//   1 = painted metal: faded paint, rain streaks, chips, dust near the ground; 2 = hide: mottled skin;
+//   3 = masonry; 4 = bark and rock; 5 = cliffs and big landmarks, with strata.
 // Drawn from the object-space position, so it needs no UVs or textures and survives mesh merging.
 // Everything with SURF also gets a sky-coloured rim, which lifts models off the ground they stand on.
 std.vertexShader = std.vertexShader
@@ -32,17 +33,39 @@ float sNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 
   vec3 sn = normalize( cross( dFdx( vSurf ), dFdy( vSurf ) ) ), sa = abs( sn );
   vec2 su = sa.y > sa.x && sa.y > sa.z ? vSurf.xz : sa.x > sa.z ? vSurf.zy : vSurf.xy;
   #if SURF == 1
-    vec2 cell = vec2( su.x / 0.62, su.y / 0.44 );
-    cell.x += 0.5 * mod( floor( cell.y ), 2.0 ) + 0.27; cell.y += 0.31;
-    vec2 e = min( fract( cell ), 1.0 - fract( cell ) ) * vec2( 0.62, 0.44 );
-    float w = max( fwidth( su.x ), fwidth( su.y ) ), d = min( e.x, e.y );
-    float seam = ( 1.0 - smoothstep( 0.007, 0.012 + w, d ) ) * ( 1.0 - smoothstep( 0.012, 0.045, w ) );
-    float wear = sNoise( su * 5.0 ) * 0.6 + sNoise( su * 19.0 ) * 0.4;
-    diffuseColor.rgb *= ( 0.94 + 0.12 * sHash( floor( cell ) ) ) * ( 0.9 + 0.17 * wear ) * ( 1.0 - 0.42 * seam );
-    diffuseColor.rgb += smoothstep( 0.78, 0.9, wear ) * 0.05;
+    float w = max( fwidth( su.x ), fwidth( su.y ) );
+    float big = sNoise( su * 1.7 + 3.1 ), mid = w < 0.08 ? sNoise( su * 6.5 ) : 0.5;
+    float streak = 0.5;
+    if ( w < 0.08 && sa.y < 0.75 ) streak = sNoise( vec2( su.x * 13.0, su.y * 1.6 ) );
+    float fine = 0.5;                                    // only close up
+    if ( w < 0.05 ) fine = mix( sNoise( su * 34.0 ), 0.5, smoothstep( 0.01, 0.05, w ) );
+    float grime = smoothstep( 0.42, 0.85, big * 0.55 + mid * 0.45 ) * 0.4 + smoothstep( 0.55, 0.95, streak ) * 0.26;
+    float chip = smoothstep( 0.70, 0.76, mid * 0.6 + fine * 0.4 );
+    vec3 base = diffuseColor.rgb;
+    base = mix( base, vec3( dot( base, vec3( 0.3, 0.6, 0.1 ) ) ), 0.04 + 0.14 * big ) * ( 0.88 + 0.2 * fine );
+    base = mix( base, base * vec3( 0.42, 0.36, 0.30 ), grime );
+    base = mix( base, vec3( 0.17, 0.155, 0.14 ), chip * 0.7 );
+    float dust = smoothstep( 0.75, 0.0, vSurf.y ) * ( 0.3 + 0.4 * mid ) + max( sn.y, 0.0 ) * 0.10;
+    diffuseColor.rgb = mix( base, vec3( 0.30, 0.25, 0.18 ), dust * 0.42 );
+  #elif SURF == 3
+    vec2 cell = vec2( su.x / 0.5, su.y / 0.3 );
+    cell.x += 0.5 * mod( floor( cell.y ), 2.0 ) + 0.4 * sHash( vec2( floor( cell.y ), 3.0 ) );
+    vec2 e = min( fract( cell ), 1.0 - fract( cell ) ) * vec2( 0.5, 0.3 );
+    float w = max( fwidth( su.x ), fwidth( su.y ) ), n = sNoise( su * 9.0 );
+    float seam = ( 1.0 - smoothstep( 0.008, 0.02 + w, min( e.x, e.y ) + n * 0.012 ) ) * ( 1.0 - smoothstep( 0.02, 0.08, w ) );
+    diffuseColor.rgb *= ( 0.8 + 0.3 * sHash( floor( cell ) ) ) * ( 0.78 + 0.34 * n ) * ( 1.0 - 0.4 * seam ) * ( 0.8 + 0.3 * sNoise( su * 0.9 ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.10, 0.11, 0.06 ), smoothstep( 1.4, 0.0, vSurf.y ) * 0.4 * n );
+  #elif SURF == 5
+    float n = sNoise( su * 0.45 ) * 0.5 + sNoise( su * 1.7 ) * 0.3 + sNoise( su * 6.0 ) * 0.2;
+    float layer = sNoise( vec2( vSurf.y * 1.5 + n * 1.2, 7.0 ) );
+    diffuseColor.rgb *= ( 0.68 + 0.36 * n ) * mix( 1.0, 0.72 + 0.5 * layer, 1.0 - smoothstep( 0.5, 0.9, sa.y ) );
+  #elif SURF == 4
+    float m = sNoise( su * 5.0 ) * 0.5 + sNoise( su * vec2( 21.0, 13.0 ) ) * 0.5;
+    diffuseColor.rgb *= mix( 0.55, 1.25, smoothstep( 0.15, 0.8, m ) );
   #else
     float m = sNoise( su * 4.0 ) * 0.65 + sNoise( su * 13.0 ) * 0.35;
-    diffuseColor.rgb *= mix( 0.62, 1.22, smoothstep( 0.25, 0.7, m ) );
+    diffuseColor.rgb *= mix( 0.55, 1.12, smoothstep( 0.2, 0.75, m ) );
+    diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), diffuseColor.rgb, 0.8 );
   #endif
   diffuseColor.rgb *= 0.84 + 0.16 * sn.y;
 }
@@ -50,10 +73,17 @@ float sNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 
   .replace('#include <opaque_fragment>', `#ifdef SURF
 {
   float rim = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
-  outgoingLight += rim * 0.75 * ( reflectedLight.indirectDiffuse + ambientLightColor * 0.09 );
+  outgoingLight += rim * 0.45 * ( reflectedLight.indirectDiffuse + ambientLightColor * 0.09 );
 }
 #endif
 #include <opaque_fragment>`);
+
+// Film-like grade for the whole picture: softer colours, warm lights and cooler shadows.
+THREE.ShaderChunk.tonemapping_fragment = `#if defined( TONE_MAPPING )
+  gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );
+  { float gl = dot( gl_FragColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+    gl_FragColor.rgb = mix( vec3( gl ), gl_FragColor.rgb, 0.92 ) * mix( vec3( 0.95, 0.99, 1.07 ), vec3( 1.03, 1.0, 0.95 ), smoothstep( 0.02, 0.4, gl ) ); }
+#endif`;
 
 // clones keep their defines (three resets them for the standard material)
 const stdCopy = THREE.MeshStandardMaterial.prototype.copy;
