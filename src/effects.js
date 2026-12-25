@@ -514,3 +514,67 @@ export class Flashes {
     }
   }
 }
+
+/* Fireballs: camera-facing quads with a noisy, self-shading ball of fire that cools into smoke. */
+const blastGeo = new THREE.PlaneGeometry(2, 2);
+const blastVert = 'varying vec2 vUv2; void main(){ vUv2 = position.xy; vec4 mv = modelViewMatrix * vec4(0.0,0.0,0.0,1.0); mv.xy += position.xy * length(modelMatrix[0].xyz); gl_Position = projectionMatrix * mv; }';
+const blastFrag = `
+uniform float k, seed; uniform vec3 tint; varying vec2 vUv2;
+float h(vec2 p){ vec3 q = fract(vec3(p.xyx)*0.1031); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.0),f.x),f.y); }
+void main(){
+  float r = length(vUv2);
+  if (r > 1.0) discard;
+  vec2 p = vUv2 * 3.0 + seed;
+  float t = k * 1.6;
+  float f = n(p - vec2(0.0, t)) * 0.6 + n(p * 2.3 - vec2(0.0, t * 2.0)) * 0.4;
+  float body = smoothstep(1.0, 0.35, r + (f - 0.5) * 0.85);
+  float heat = clamp(body * 1.5 - r * 0.45 + f * 0.35 - k * 1.45, 0.0, 1.0);
+  vec3 smokeC = vec3(0.13, 0.12, 0.12) * (0.6 + 0.7 * f + 0.35 * vUv2.y);
+  vec3 c = mix(smokeC, tint * 0.95, smoothstep(0.02, 0.3, heat));
+  c = mix(c, vec3(1.0, 0.72, 0.22), smoothstep(0.3, 0.6, heat));
+  c = mix(c, vec3(1.0, 0.97, 0.82), smoothstep(0.62, 0.95, heat));
+  float a = body * smoothstep(1.0, 0.55, k) * mix(0.6, 1.0, smoothstep(0.0, 0.25, heat));
+  gl_FragColor = vec4(c, a);
+  #include <colorspace_fragment>
+}`;
+export class Blasts {
+  constructor(scene, n = 12) {
+    this.items = Array.from({ length: n }, () => {
+      const m = new THREE.Mesh(blastGeo, new THREE.ShaderMaterial({
+        vertexShader: blastVert, fragmentShader: blastFrag, transparent: true, depthWrite: false,
+        uniforms: { k: { value: 0 }, seed: { value: 0 }, tint: { value: new THREE.Color('#ff5a1a') } },
+      }));
+      m.visible = false;
+      m.frustumCulled = false;
+      m.renderOrder = 6;
+      scene.add(m);
+      return { m, t: 0, life: 1, size: 1 };
+    });
+    this.i = 0;
+  }
+
+  /** The oldest fireball is reused when all are burning, so a big fight never adds more than n quads. */
+  at(pos, size, tint = '#ff5a1a', life = 0.55) {
+    const b = this.items[this.i = (this.i + 1) % this.items.length];
+    b.t = 0; b.life = life; b.size = size;
+    b.m.position.copy(pos);
+    b.m.material.uniforms.seed.value = Math.random() * 50;
+    b.m.material.uniforms.tint.value.set(tint);
+    b.m.visible = true;
+  }
+
+  update(dt) {
+    for (const b of this.items) {
+      if (!b.m.visible) continue;
+      b.t += dt;
+      const k = b.t / b.life;
+      if (k >= 1) { b.m.visible = false; continue; }
+      b.m.material.uniforms.k.value = k;
+      b.m.scale.setScalar(b.size * (0.35 + 0.75 * (1 - (1 - k) ** 3)));
+      b.m.position.y += dt * b.size * 0.35;
+    }
+  }
+
+  clear() { for (const b of this.items) b.m.visible = false; }
+}

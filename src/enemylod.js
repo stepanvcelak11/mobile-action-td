@@ -23,10 +23,10 @@ const OBJ = (v) => v && v.isObject3D;
 const step = (x) => Math.round(x * 5) / 5;
 const vcMats = new Map();
 function vcMat(m) {
-  const key = `${step(m.roughness)}|${step(m.metalness)}|${m.side}`;
+  const key = `${step(m.roughness)}|${step(m.metalness)}|${m.side}|${m.defines?.SURF}`;
   let v = vcMats.get(key);
   if (!v) {
-    v = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: step(m.roughness), metalness: step(m.metalness), side: m.side });
+    v = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: step(m.roughness), metalness: step(m.metalness), side: m.side, defines: { ...m.defines } });
     vcMats.set(key, v);
   }
   return v;
@@ -47,7 +47,7 @@ function mergeSiblings(parent, protect) {
   for (const o of parent.children) {
     if (!mergeable(o, protect)) continue;
     const m = o.material;
-    const key = `${step(m.roughness)}|${step(m.metalness)}|${m.side}|${o.castShadow}|${o.receiveShadow}|${o.renderOrder}`;
+    const key = `${step(m.roughness)}|${step(m.metalness)}|${m.side}|${m.defines?.SURF}|${o.castShadow}|${o.receiveShadow}|${o.renderOrder}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(o);
   }

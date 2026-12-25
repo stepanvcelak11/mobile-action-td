@@ -68,6 +68,7 @@ Crawler (fast), Tank (armored −30%), Drone (flies; the Mortar can't hit it), G
 | `style.css` | HUD, first-person overlay, sheets, upgrade tree, menu |
 | `theme.css` | Final look (loaded last): colours, bundled fonts, HUD, turret menu |
 | `src/cockpit.js` | The 3D turret interior and its dashboard screen |
+| `src/shapes.js` | Bevelled boxes, round barrels and armour hulls that every model is built from |
 | `src/surface.js` | Procedural ground, road, cloud, mountain and gate textures (no image files) |
 | `src/main.js` | Renderer, state machine (`IDLE`, `WAVE_IN_PROGRESS`, `VICTORY`, `GAME_OVER`), camera transitions, input, weapons, damage and status pipeline, waves, abilities, menu flow |
 | `src/config.js` | Turrets, enemies, maps, themes, perks, abilities |

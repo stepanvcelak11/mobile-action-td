@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { buildWorld } from './world.js';
 import { createTurret, createEnemy, setTurretRank } from './entities.js';
-import { Particles, Projectiles, Beams, AmbientFx, Rings, Flashes } from './effects.js';
+import { Particles, Projectiles, Beams, AmbientFx, Rings, Flashes, Blasts } from './effects.js';
 import { sfx, unlockAudio, setVolume, setMusicLevel, audioGraph, turretSfx, ambience } from './audio.js';
 import { music } from './music.js';
 import { createCockpit } from './cockpit.js';
@@ -150,6 +150,9 @@ const projectiles = new Projectiles(scene);
 const beams = new Beams(scene);
 const rings = new Rings(scene);
 const flashes = new Flashes(scene);
+const blasts = new Blasts(scene);
+// insects burst in acid green, machines and bosses in fire
+const ACID = new Set(['scout', 'mini', 'splitter']);
 // reach of the turret you are placing or looking at, drawn on the ground
 const rangeDisc = new THREE.Group();
 {
@@ -320,6 +323,7 @@ function clearField() {
   projectiles.clear();
   beams.clear();
   rings.clear();
+  blasts.clear();
   landRing.visible = strikeRing.visible = empRing.visible = jet.visible = false;
 }
 
@@ -1116,6 +1120,7 @@ function killEnemy(e, point, st, manual) {
   if (idx < 0 || !e.alive) return;
   const big = e.type === 'boss' ? 3 : e.type === 'heavy' || e.type === 'shield' ? 1.6 : e.type === 'mini' ? 0.6 : 1;
   const c = e.center.clone();
+  blasts.at(c, Math.max(0.7, e.def.radius * 1.5) * (big > 2 ? 1.8 : 1), ACID.has(e.type) ? '#8fc41a' : '#ff5a1a', big > 2 ? 1.1 : 0.5);
   sparks.emit(c, '#ffb347', Math.round(40 * big), 8 * big, 0.8, 10, 0.5);
   sparks.emit(c, '#ff5a1f', Math.round(25 * big), 5 * big, 0.6, 6, 0.3);
   smoke.emit(c, '#3a3a3a', Math.round(14 * big), 2.2 * big, 1.4, -1.2, 0.7, 2.5);
@@ -1872,6 +1877,7 @@ function explode(pos, radius, dmg, st, manual, direct, weak, groundOnly) {
     hitEnemy(e, dmg * f, { st, manual: manual && e === direct, weak: isWeak, point: e.center.clone(), quiet: e !== direct });
   }
   const vfx = st?.vfx || 0;
+  blasts.at(pos.clone().setY(pos.y + radius * 0.25), Math.min(3.6, 0.5 + radius * 0.62), st?.sparkColor || '#ff5a1a', 0.45 + radius * 0.05);
   sparks.emit(pos, st?.sparkColor || '#ffb347', Math.round((20 + radius * 8) * (1 + 0.35 * vfx)), (3 + radius * 2) * (1 + 0.12 * vfx), 0.6, 8, 0.6);
   sparks.emit(pos, '#ff4a1a', 25 + vfx * 10, 6, 0.5, 6, 0.4);
   if (vfx >= 3) rings.pulse(pos.clone().setY(0.3), radius * 1.3, st?.trailColor || '#ffb347', 0.35);
@@ -3427,6 +3433,7 @@ function update(dt) {
   beams.update(dt);
   rings.update(dt);
   flashes.update(dt);
+  blasts.update(dt);
   sparks.update(dt);
   smoke.update(dt);
   flames.update(dt);

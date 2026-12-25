@@ -4,12 +4,13 @@ import { ENEMIES, SKINS, TURRETS } from './config.js';
 import { MODEL_BUILDERS } from './models.js';
 import { TREES } from './trees.js';
 import { mergeStatic, referenced } from './merge.js';
+import { boxG, cylG, hullG, METAL } from './shapes.js';
 
 const matCache = new Map();
 function mat(color, opts = {}) {
   const key = color + JSON.stringify(opts);
   if (!matCache.has(key)) {
-    matCache.set(key, new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.55, metalness: 0.25, ...opts }));
+    matCache.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.25, defines: { ...METAL }, ...opts }));
   }
   return matCache.get(key);
 }
@@ -30,13 +31,13 @@ function part(parent, geo, material, x = 0, y = 0, z = 0, shadow = true) {
 /* ------------------------------------------------------------------ Turret */
 
 const cyl = (rt, rb, h, seg, alongZ = true) => {
-  const g = new THREE.CylinderGeometry(rt, rb, h, seg);
+  const g = cylG(rt, rb, h, seg);
   if (alongZ) g.rotateX(Math.PI / 2);
   return g;
 };
 
 function headCannon(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(1.15, 0.55, 0.75), M.steelDark, 0, 0, 0.05);
+  part(pitch, boxG(1.15, 0.55, 0.75), M.steelDark, 0, 0, 0.05);
   const barrels = [];
   const muzzles = [];
   for (const sx of [-0.34, 0.34]) {
@@ -53,8 +54,8 @@ function headCannon(pitch, M) {
 }
 
 function headGatling(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(0.9, 0.62, 0.9), M.steelDark, 0, 0, 0);
-  for (const sx of [-0.62, 0.62]) part(pitch, new THREE.BoxGeometry(0.34, 0.5, 0.7), M.band, sx, -0.05, -0.05);
+  part(pitch, boxG(0.9, 0.62, 0.9), M.steelDark, 0, 0, 0);
+  for (const sx of [-0.62, 0.62]) part(pitch, boxG(0.34, 0.5, 0.7), M.band, sx, -0.05, -0.05);
   const holder = new THREE.Group();
   holder.position.set(0, 0, 0.45);
   pitch.add(holder);
@@ -70,14 +71,14 @@ function headGatling(pitch, M) {
 }
 
 function headRocket(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(1.35, 0.8, 1.2), M.steel, 0, -0.02, 0.15);
+  part(pitch, boxG(1.35, 0.8, 1.2), M.steel, 0, -0.02, 0.15);
   // launch tubes on top with coloured clamps and a post sight: what you look over in first person
   for (const sx of [-0.33, 0.33]) {
     part(pitch, cyl(0.25, 0.25, 1.35, 10), M.steelLight, sx, 0.3, 0.2);
     for (const z of [-0.2, 0.55]) part(pitch, cyl(0.275, 0.275, 0.1, 10), M.band, sx, 0.3, z);
   }
-  part(pitch, new THREE.BoxGeometry(0.06, 0.2, 0.06), M.steelDark, 0, 0.5, 0.75);
-  for (const sx of [-0.7, 0.7]) part(pitch, new THREE.BoxGeometry(0.06, 0.5, 1.0), M.band, sx, 0.05, 0.15);
+  part(pitch, boxG(0.06, 0.2, 0.06), M.steelDark, 0, 0.5, 0.75);
+  for (const sx of [-0.7, 0.7]) part(pitch, boxG(0.06, 0.5, 1.0), M.band, sx, 0.05, 0.15);
   const holder = new THREE.Group();
   pitch.add(holder);
   const muzzles = [];
@@ -92,7 +93,7 @@ function headRocket(pitch, M) {
 }
 
 function headTesla(pitch, M) {
-  part(pitch, new THREE.CylinderGeometry(0.45, 0.55, 0.5, 8), M.steelDark, 0, 0, -0.1);
+  part(pitch, cylG(0.45, 0.55, 0.5, 8), M.steelDark, 0, 0, -0.1);
   const holder = new THREE.Group();
   pitch.add(holder);
   part(holder, cyl(0.07, 0.1, 1.5, 6), M.steelLight, 0, 0, 0.7);
@@ -105,11 +106,11 @@ function headTesla(pitch, M) {
 }
 
 function headRail(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(0.8, 0.5, 1.1), M.steelDark, 0, 0, -0.1);
+  part(pitch, boxG(0.8, 0.5, 1.1), M.steelDark, 0, 0, -0.1);
   const holder = new THREE.Group();
   pitch.add(holder);
-  for (const sx of [-0.15, 0.15]) part(holder, new THREE.BoxGeometry(0.08, 0.16, 3.2), M.steelLight, sx, 0, 1.7);
-  part(holder, new THREE.BoxGeometry(0.1, 0.06, 3.1), M.steelDark, 0, -0.1, 1.7);
+  for (const sx of [-0.15, 0.15]) part(holder, boxG(0.08, 0.16, 3.2), M.steelLight, sx, 0, 1.7);
+  part(holder, boxG(0.1, 0.06, 3.1), M.steelDark, 0, -0.1, 1.7);
   const coils = [];
   for (let i = 0; i < 5; i++) {
     coils.push(part(holder, new THREE.TorusGeometry(0.26, 0.045, 6, 12), glow('#4fc3ff'), 0, 0, 0.6 + i * 0.55, false));
@@ -118,19 +119,19 @@ function headRail(pitch, M) {
 }
 
 function headSniper(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(0.7, 0.42, 1.0), M.steelDark, 0, 0, -0.1);
+  part(pitch, boxG(0.7, 0.42, 1.0), M.steelDark, 0, 0, -0.1);
   const holder = new THREE.Group();
   pitch.add(holder);
   part(holder, cyl(0.05, 0.07, 3.0, 8), M.steelLight, 0, 0.05, 1.8);
   part(holder, cyl(0.1, 0.1, 0.3, 8), M.steelDark, 0, 0.05, 3.3);
   part(holder, cyl(0.1, 0.1, 0.75, 10), M.steelDark, 0, 0.3, 0.35);
   part(holder, cyl(0.075, 0.075, 0.02, 10), glow('#8fe3ff'), 0, 0.3, 0.73, false);
-  part(holder, new THREE.BoxGeometry(0.12, 0.3, 0.9), M.band, 0, -0.2, 0.1);
+  part(holder, boxG(0.12, 0.3, 0.9), M.band, 0, -0.2, 0.1);
   return { barrels: [{ group: holder, recoil: 0 }], muzzles: [new THREE.Vector3(0, 0.05, 3.5)], cam: [0, 0.3, 0.05] };
 }
 
 function headCryo(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(0.9, 0.55, 0.9), M.steelDark, 0, 0, 0);
+  part(pitch, boxG(0.9, 0.55, 0.9), M.steelDark, 0, 0, 0);
   const holder = new THREE.Group();
   pitch.add(holder);
   const crystal = new THREE.ConeGeometry(0.2, 1.3, 6);
@@ -141,9 +142,9 @@ function headCryo(pitch, M) {
 }
 
 function headFlame(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(0.85, 0.5, 0.9), M.steelDark, 0, 0, -0.05);
+  part(pitch, boxG(0.85, 0.5, 0.9), M.steelDark, 0, 0, -0.05);
   for (const sx of [-0.62, 0.62]) {
-    const tank = part(pitch, new THREE.CylinderGeometry(0.2, 0.2, 0.9, 10), mat('#b8321a', { metalness: 0.4, roughness: 0.4 }), sx, 0.05, -0.15);
+    const tank = part(pitch, cylG(0.2, 0.2, 0.9, 10), mat('#b8321a', { metalness: 0.4, roughness: 0.4 }), sx, 0.05, -0.15);
     tank.rotation.x = Math.PI / 2;
   }
   const holder = new THREE.Group();
@@ -155,7 +156,7 @@ function headFlame(pitch, M) {
 }
 
 function headMortar(pitch, M) {
-  part(pitch, new THREE.CylinderGeometry(0.55, 0.6, 0.45, 10), M.steelDark, 0, -0.1, 0);
+  part(pitch, cylG(0.55, 0.6, 0.45, 10), M.steelDark, 0, -0.1, 0);
   const holder = new THREE.Group();
   pitch.add(holder);
   part(holder, cyl(0.26, 0.3, 1.4, 12), M.steel, 0, 0.1, 0.55);
@@ -165,10 +166,10 @@ function headMortar(pitch, M) {
 }
 
 function headLaser(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(0.9, 0.55, 0.9), M.steelDark, 0, 0, -0.05);
+  part(pitch, boxG(0.9, 0.55, 0.9), M.steelDark, 0, 0, -0.05);
   const holder = new THREE.Group();
   pitch.add(holder);
-  part(holder, new THREE.BoxGeometry(0.34, 0.34, 1.1), M.steelLight, 0, 0, 0.7);
+  part(holder, boxG(0.34, 0.34, 1.1), M.steelLight, 0, 0, 0.7);
   part(holder, new THREE.TorusGeometry(0.3, 0.06, 6, 16), M.band, 0, 0, 1.25);
   const lens = part(holder, new THREE.CircleGeometry(0.2, 16), glow('#ff9ac0'), 0, 0, 1.27, false);
   return { barrels: [{ group: holder, recoil: 0 }], muzzles: [new THREE.Vector3(0, 0, 1.35)], cam: [0, 0.82, -0.35], lens };
@@ -176,7 +177,7 @@ function headLaser(pitch, M) {
 
 
 function headScatter(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(1.2, 0.6, 0.9), M.steelDark, 0, 0, 0);
+  part(pitch, boxG(1.2, 0.6, 0.9), M.steelDark, 0, 0, 0);
   const holder = new THREE.Group();
   pitch.add(holder);
   part(holder, cyl(0.26, 0.3, 1.1, 10), M.steel, 0, 0.02, 0.85);
@@ -185,7 +186,7 @@ function headScatter(pitch, M) {
   return { barrels: [{ group: holder, recoil: 0 }], muzzles: [new THREE.Vector3(0, 0.02, 1.7)], cam: [0, 0.7, -0.05] };
 }
 function headVenom(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(0.9, 0.5, 0.9), M.steelDark, 0, 0, 0);
+  part(pitch, boxG(0.9, 0.5, 0.9), M.steelDark, 0, 0, 0);
   for (const sx of [-0.42, 0.42]) {
     part(pitch, cyl(0.2, 0.2, 0.7, 10), glow('#7fe04a'), sx, 0.36, 0.1, false);
     for (const z of [-0.27, 0.1, 0.47]) part(pitch, cyl(0.225, 0.225, 0.08, 10), M.steel, sx, 0.36, z);
@@ -197,8 +198,8 @@ function headVenom(pitch, M) {
   return { barrels: [{ group: holder, recoil: 0 }], muzzles: [new THREE.Vector3(0, 0, 1.55)], cam: [0, 0.95, -0.55] };
 }
 function headBouncer(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(0.9, 0.55, 0.9), M.steelDark, 0, 0, -0.1);
-  const drum = part(pitch, new THREE.CylinderGeometry(0.42, 0.42, 0.5, 12), M.band, 0, 0.1, 0.1);
+  part(pitch, boxG(0.9, 0.55, 0.9), M.steelDark, 0, 0, -0.1);
+  const drum = part(pitch, cylG(0.42, 0.42, 0.5, 12), M.band, 0, 0.1, 0.1);
   drum.rotation.z = Math.PI / 2;
   const holder = new THREE.Group();
   pitch.add(holder);
@@ -207,27 +208,27 @@ function headBouncer(pitch, M) {
   return { barrels: [{ group: holder, recoil: 0 }], muzzles: [new THREE.Vector3(0, 0.1, 1.4)], cam: [0, 1.0, -0.75] };
 }
 function headMineLayer(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(1.0, 0.55, 1.0), M.steelDark, 0, 0, -0.1);
+  part(pitch, boxG(1.0, 0.55, 1.0), M.steelDark, 0, 0, -0.1);
   const holder = new THREE.Group();
   pitch.add(holder);
   // a short launch rail with a mine ready at the mouth, and a rack of spare mines on the back
-  part(holder, new THREE.BoxGeometry(0.5, 0.3, 1.2), M.steel, 0, 0.05, 0.55);
-  part(holder, new THREE.BoxGeometry(0.4, 0.06, 1.1), M.band, 0, 0.22, 0.6);
-  part(holder, new THREE.CylinderGeometry(0.2, 0.22, 0.1, 10), M.steelLight, 0, 0.3, 1.0);
+  part(holder, boxG(0.5, 0.3, 1.2), M.steel, 0, 0.05, 0.55);
+  part(holder, boxG(0.4, 0.06, 1.1), M.band, 0, 0.22, 0.6);
+  part(holder, cylG(0.2, 0.22, 0.1, 10), M.steelLight, 0, 0.3, 1.0);
   part(holder, new THREE.SphereGeometry(0.08, 8, 6), glow('#7affd8'), 0, 0.38, 1.0, false);
   for (const x of [-0.3, 0, 0.3]) {
-    part(pitch, new THREE.CylinderGeometry(0.17, 0.19, 0.09, 10), M.steelLight, x, 0.33, -0.45);
+    part(pitch, cylG(0.17, 0.19, 0.09, 10), M.steelLight, x, 0.33, -0.45);
     part(pitch, new THREE.SphereGeometry(0.05, 6, 4), glow('#7affd8'), x, 0.4, -0.45, false);
   }
   return { barrels: [{ group: holder, recoil: 0 }], muzzles: [new THREE.Vector3(0, 0.38, 1.1)], cam: [0, 0.75, -0.35] };
 }
 function headHarpoon(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(0.8, 0.45, 1.1), M.steelDark, 0, 0, -0.1);
-  const reel = part(pitch, new THREE.CylinderGeometry(0.3, 0.3, 0.7, 12), M.steelLight, 0, 0.1, -0.55);
+  part(pitch, boxG(0.8, 0.45, 1.1), M.steelDark, 0, 0, -0.1);
+  const reel = part(pitch, cylG(0.3, 0.3, 0.7, 12), M.steelLight, 0, 0.1, -0.55);
   reel.rotation.z = Math.PI / 2;
   const holder = new THREE.Group();
   pitch.add(holder);
-  part(holder, new THREE.BoxGeometry(0.2, 0.1, 2.2), M.steel, 0, -0.05, 1.0);
+  part(holder, boxG(0.2, 0.1, 2.2), M.steel, 0, -0.05, 1.0);
   part(holder, cyl(0.05, 0.05, 2.3, 6), mat('#8a6a4a'), 0, 0.1, 1.1);
   const tip = new THREE.ConeGeometry(0.14, 0.45, 6);
   tip.rotateX(Math.PI / 2);
@@ -235,7 +236,7 @@ function headHarpoon(pitch, M) {
   return { barrels: [{ group: holder, recoil: 0 }], muzzles: [new THREE.Vector3(0, 0.1, 2.6)], cam: [0, 0.55, -0.1] };
 }
 function headSonic(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(0.8, 0.5, 0.7), M.steelDark, 0, 0, -0.1);
+  part(pitch, boxG(0.8, 0.5, 0.7), M.steelDark, 0, 0, -0.1);
   const holder = new THREE.Group();
   pitch.add(holder);
   const dish = new THREE.ConeGeometry(0.75, 0.6, 20, 1, true);
@@ -248,7 +249,7 @@ function headSonic(pitch, M) {
   return { barrels: [{ group: holder, recoil: 0 }], muzzles: [new THREE.Vector3(0, 0, 1.0)], cam: [0, 0.75, -0.3] };
 }
 function headPlasma(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(0.95, 0.5, 0.95), M.steelDark, 0, -0.05, -0.1);
+  part(pitch, boxG(0.95, 0.5, 0.95), M.steelDark, 0, -0.05, -0.1);
   const holder = new THREE.Group();
   pitch.add(holder);
   const orb = part(holder, new THREE.IcosahedronGeometry(0.34, 1), glow('#6af0ff'), 0, 0.15, 0.5, false);
@@ -259,10 +260,10 @@ function headPlasma(pitch, M) {
   return { barrels: [{ group: holder, recoil: 0 }], muzzles: [new THREE.Vector3(0, 0.15, 1.35)], cam: [0, 0.95, -0.4], orb, coils: [r1, r2] };
 }
 function headStorm(pitch, M) {
-  part(pitch, new THREE.CylinderGeometry(0.45, 0.55, 0.4, 8), M.steelDark, 0, 0, 0);
+  part(pitch, cylG(0.45, 0.55, 0.4, 8), M.steelDark, 0, 0, 0);
   const holder = new THREE.Group();
   pitch.add(holder);
-  part(holder, new THREE.CylinderGeometry(0.06, 0.1, 1.6, 6), M.steelLight, 0, 0.95, 0);
+  part(holder, cylG(0.06, 0.1, 1.6, 6), M.steelLight, 0, 0.95, 0);
   const coils = [];
   for (let i = 0; i < 3; i++) coils.push(part(holder, new THREE.TorusGeometry(0.28 - i * 0.06, 0.04, 6, 14), M.band, 0, 0.5 + i * 0.35, 0));
   coils.forEach((c) => { c.rotation.x = Math.PI / 2; });
@@ -270,38 +271,38 @@ function headStorm(pitch, M) {
   return { barrels: [{ group: holder, recoil: 0 }], muzzles: [new THREE.Vector3(0, 1.85, 0)], cam: [0, 2.5, -1.35], orb };
 }
 function headSilo(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(1.2, 0.8, 1.1), M.steel, 0, 0.1, 0);
+  part(pitch, boxG(1.2, 0.8, 1.1), M.steel, 0, 0.1, 0);
   const holder = new THREE.Group();
   pitch.add(holder);
   const muzzles = [];
   for (const x of [-0.33, 0, 0.33]) {
     for (const z of [-0.22, 0.22]) {
-      part(holder, new THREE.CylinderGeometry(0.13, 0.13, 0.3, 8), M.steelDark, x, 0.62, z);
+      part(holder, cylG(0.13, 0.13, 0.3, 8), M.steelDark, x, 0.62, z);
       part(holder, new THREE.CircleGeometry(0.1, 8), glow('#ff5a3a'), x, 0.78, z, false).rotation.x = -Math.PI / 2;
       muzzles.push(new THREE.Vector3(x, 0.85, z));
     }
   }
-  part(pitch, new THREE.BoxGeometry(1.26, 0.1, 1.16), M.band, 0, 0.45, 0);
+  part(pitch, boxG(1.26, 0.1, 1.16), M.band, 0, 0.45, 0);
   return { barrels: [{ group: holder, recoil: 0 }], muzzles, cam: [0, 1.25, -0.9] };
 }
 function headPrism(pitch, M) {
-  part(pitch, new THREE.CylinderGeometry(0.45, 0.55, 0.4, 6), M.steelDark, 0, 0, 0);
+  part(pitch, cylG(0.45, 0.55, 0.4, 6), M.steelDark, 0, 0, 0);
   const holder = new THREE.Group();
   pitch.add(holder);
   const crystal = new THREE.OctahedronGeometry(0.4, 0);
   crystal.scale(0.8, 0.8, 1.6);
   const c = part(holder, crystal, glow('#ffe066'), 0, 0.2, 0.55, false);
-  for (const a of [0, 2.1, 4.2]) part(holder, new THREE.BoxGeometry(0.06, 0.4, 0.06), M.steelLight, Math.cos(a) * 0.4, 0.2 + Math.sin(a) * 0.4, 0.55);
+  for (const a of [0, 2.1, 4.2]) part(holder, boxG(0.06, 0.4, 0.06), M.steelLight, Math.cos(a) * 0.4, 0.2 + Math.sin(a) * 0.4, 0.55);
   return { barrels: [{ group: holder, recoil: 0 }], muzzles: [new THREE.Vector3(0, 0.2, 1.2)], cam: [0, 0.85, -0.4], orb: c };
 }
 function headHowitzer(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(1.1, 0.7, 1.2), M.steelDark, 0, 0, -0.2);
+  part(pitch, boxG(1.1, 0.7, 1.2), M.steelDark, 0, 0, -0.2);
   const holder = new THREE.Group();
   pitch.add(holder);
   part(holder, cyl(0.24, 0.3, 3.2, 12), M.steel, 0, 0.05, 1.7);
   part(holder, cyl(0.34, 0.34, 0.45, 12), M.steelDark, 0, 0.05, 3.35);
   for (const x of [-0.32, 0.32]) part(holder, cyl(0.08, 0.08, 1.4, 6), M.steelLight, x, -0.12, 0.8);
-  part(holder, new THREE.BoxGeometry(0.72, 0.12, 0.9), M.band, 0, 0.32, 0.1);
+  part(holder, boxG(0.72, 0.12, 0.9), M.band, 0, 0.32, 0.1);
   return { barrels: [{ group: holder, recoil: 0 }], muzzles: [new THREE.Vector3(0, 0.05, 3.6)], cam: [0, 0.75, -0.55] };
 }
 
@@ -311,41 +312,41 @@ function headBarracks(pitch, M) {
   const tent = new THREE.ConeGeometry(1.0, 1.1, 4);
   tent.rotateY(Math.PI / 4);
   part(pitch, tent, mat('#6a7a4a', { roughness: 0.9 }), 0, 0.4, -0.1);
-  part(pitch, new THREE.BoxGeometry(0.5, 0.55, 0.1), M.steelDark, 0, 0.12, 0.58);
-  part(pitch, new THREE.CylinderGeometry(0.03, 0.03, 1.4, 4), M.steelLight, 0.7, 0.7, -0.5);
-  const flag = part(pitch, new THREE.BoxGeometry(0.02, 0.28, 0.45), M.band, 0.7, 1.25, -0.28);
+  part(pitch, boxG(0.5, 0.55, 0.1), M.steelDark, 0, 0.12, 0.58);
+  part(pitch, cylG(0.03, 0.03, 1.4, 4), M.steelLight, 0.7, 0.7, -0.5);
+  const flag = part(pitch, boxG(0.02, 0.28, 0.45), M.band, 0.7, 1.25, -0.28);
   return { barrels: [{ group: flag, recoil: 0 }], muzzles: [new THREE.Vector3(0, 0.6, 1.0)], cam: [0, 1.9, -0.4] };
 }
 function headFactory(pitch, M) {
-  part(pitch, new THREE.BoxGeometry(1.6, 0.8, 1.3), M.steel, 0, 0.3, -0.1);
-  part(pitch, new THREE.BoxGeometry(0.9, 0.6, 0.06), M.steelDark, 0, 0.22, 0.56);
-  for (let i = 0; i < 3; i++) part(pitch, new THREE.BoxGeometry(0.86, 0.04, 0.07), M.band, 0, 0.02 + i * 0.18, 0.58);
-  part(pitch, new THREE.CylinderGeometry(0.12, 0.14, 0.9, 8), M.steelDark, 0.55, 0.9, -0.4);
+  part(pitch, boxG(1.6, 0.8, 1.3), M.steel, 0, 0.3, -0.1);
+  part(pitch, boxG(0.9, 0.6, 0.06), M.steelDark, 0, 0.22, 0.56);
+  for (let i = 0; i < 3; i++) part(pitch, boxG(0.86, 0.04, 0.07), M.band, 0, 0.02 + i * 0.18, 0.58);
+  part(pitch, cylG(0.12, 0.14, 0.9, 8), M.steelDark, 0.55, 0.9, -0.4);
   const door = new THREE.Group();
   pitch.add(door);
   return { barrels: [{ group: door, recoil: 0 }], muzzles: [new THREE.Vector3(0, 0.4, 1.0)], cam: [0, 1.6, -0.3] };
 }
 function headCarrier(pitch, M) {
   const deck = mat('#5a6a7a', { metalness: 0.4, roughness: 0.5 });
-  part(pitch, new THREE.BoxGeometry(1.2, 0.35, 2.6), deck, 0, 0.05, 0);
-  part(pitch, new THREE.BoxGeometry(1.26, 0.04, 2.66), M.steelDark, 0, 0.24, 0);
-  part(pitch, new THREE.BoxGeometry(0.06, 0.02, 2.2), M.band, 0, 0.27, 0);
-  part(pitch, new THREE.BoxGeometry(0.34, 0.6, 0.6), M.steel, 0.42, 0.55, -0.3);
+  part(pitch, boxG(1.2, 0.35, 2.6), deck, 0, 0.05, 0);
+  part(pitch, boxG(1.26, 0.04, 2.66), M.steelDark, 0, 0.24, 0);
+  part(pitch, boxG(0.06, 0.02, 2.2), M.band, 0, 0.27, 0);
+  part(pitch, boxG(0.34, 0.6, 0.6), M.steel, 0.42, 0.55, -0.3);
   const radar = new THREE.Group();
   radar.position.set(0.42, 0.95, -0.3);
   pitch.add(radar);
-  part(radar, new THREE.BoxGeometry(0.34, 0.14, 0.04), M.steelLight, 0, 0.05, 0);
+  part(radar, boxG(0.34, 0.14, 0.04), M.steelLight, 0, 0.05, 0);
   return { barrels: [{ group: radar, recoil: 0 }], muzzles: [new THREE.Vector3(0, 0.4, 1.4)], cam: [0, 2.2, -0.9] };
 }
 function headHelipad(pitch, M) {
-  part(pitch, new THREE.CylinderGeometry(1.25, 1.25, 0.12, 20), M.steelDark, 0, 0.05, 0);
-  part(pitch, new THREE.BoxGeometry(0.12, 0.02, 0.8), M.band, -0.28, 0.12, 0);
-  part(pitch, new THREE.BoxGeometry(0.12, 0.02, 0.8), M.band, 0.28, 0.12, 0);
-  part(pitch, new THREE.BoxGeometry(0.56, 0.02, 0.12), M.band, 0, 0.12, 0);
+  part(pitch, cylG(1.25, 1.25, 0.12, 20), M.steelDark, 0, 0.05, 0);
+  part(pitch, boxG(0.12, 0.02, 0.8), M.band, -0.28, 0.12, 0);
+  part(pitch, boxG(0.12, 0.02, 0.8), M.band, 0.28, 0.12, 0);
+  part(pitch, boxG(0.56, 0.02, 0.12), M.band, 0, 0.12, 0);
   const radar = new THREE.Group();
   radar.position.set(0.9, 0.3, -0.7);
   pitch.add(radar);
-  part(radar, new THREE.BoxGeometry(0.5, 0.25, 0.05), M.steelLight, 0, 0.15, 0);
+  part(radar, boxG(0.5, 0.25, 0.05), M.steelLight, 0, 0.15, 0);
   return { barrels: [{ group: radar, recoil: 0 }], muzzles: [new THREE.Vector3(0, 0.4, 1.0)], cam: [0, 2.4, -0.6] };
 }
 
@@ -353,7 +354,7 @@ function headHelipad(pitch, M) {
 // Extra static bits (muzzle brakes, vents, cables, armour cheeks) per head. Everything here is
 // added to pitch or to a barrel group and merged afterwards, so it costs no extra draw calls.
 // Kept off the FPV sight line (head.cam looks down +Z).
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const box = (w, h, d) => boxG(w, h, d);
 const HEAD_EXTRA = {
   cannon(p, h, M) {
     for (const b of h.barrels) {
@@ -366,7 +367,7 @@ const HEAD_EXTRA = {
     for (const sx of [-0.25, 0, 0.25]) part(p, box(0.12, 0.05, 0.6), M.band, sx, 0.3, -0.05);
   },
   gatling(p, h, M) {
-    const drum = part(p, new THREE.CylinderGeometry(0.3, 0.3, 0.3, 10), M.steel, -0.72, -0.05, -0.15);
+    const drum = part(p, cylG(0.3, 0.3, 0.3, 10), M.steel, -0.72, -0.05, -0.15);
     drum.rotation.z = Math.PI / 2;
     part(p, box(0.12, 0.12, 0.5), M.steelLight, -0.5, 0.05, 0.25);
     part(h.barrels[0].group, cyl(0.3, 0.3, 0.1, 10), M.band, 0, 0, 1.2);
@@ -384,7 +385,7 @@ const HEAD_EXTRA = {
       part(p, box(0.08, 0.08, 0.5), M.steelLight, Math.cos(a) * 0.5, Math.sin(a) * 0.5 - 0.05, 0.15);
       deco(p, new THREE.OctahedronGeometry(0.07, 0), '#e8c8ff', Math.cos(a) * 0.5, Math.sin(a) * 0.5 - 0.05, 0.42);
     }
-    part(p, new THREE.CylinderGeometry(0.58, 0.58, 0.06, 8), M.band, 0, 0.16, -0.1);
+    part(p, cylG(0.58, 0.58, 0.06, 8), M.band, 0, 0.16, -0.1);
   },
   rail(p, h, M) {
     const g = h.barrels[0].group;
@@ -407,7 +408,7 @@ const HEAD_EXTRA = {
   },
   cryo(p, h, M) {
     for (const sx of [-0.6, 0.6]) {
-      const tk = deco(p, new THREE.CylinderGeometry(0.15, 0.15, 0.7, 8), '#9ae8ff', sx, 0.05, -0.1);
+      const tk = deco(p, cylG(0.15, 0.15, 0.7, 8), '#9ae8ff', sx, 0.05, -0.1);
       tk.rotation.x = Math.PI / 2;
       for (const z of [-0.45, 0.25]) part(p, cyl(0.17, 0.17, 0.06, 8), M.steelDark, sx, 0.05, z);
     }
@@ -466,7 +467,7 @@ const HEAD_EXTRA = {
   },
   bouncer(p, h, M) {
     for (const sx of [-0.28, 0.28]) {
-      const hub = part(p, new THREE.CylinderGeometry(0.2, 0.2, 0.06, 8), M.steelLight, sx, 0.1, 0.1);
+      const hub = part(p, cylG(0.2, 0.2, 0.06, 8), M.steelLight, sx, 0.1, 0.1);
       hub.rotation.z = Math.PI / 2;
     }
     for (let i = 0; i < 5; i++) part(p, new THREE.SphereGeometry(0.09, 6, 4), M.band, -0.5 + i * 0.25, -0.2, -0.52);
@@ -486,7 +487,7 @@ const HEAD_EXTRA = {
       tp.rotateX(Math.PI / 2);
       part(p, tp, M.band, sx, 0.12, 0.8);
     }
-    for (const sx of [-0.42, 0.42]) part(p, new THREE.CylinderGeometry(0.34, 0.34, 0.05, 10), M.steelDark, sx * 0.9, 0.1, -0.55).rotation.z = Math.PI / 2;
+    for (const sx of [-0.42, 0.42]) part(p, cylG(0.34, 0.34, 0.05, 10), M.steelDark, sx * 0.9, 0.1, -0.55).rotation.z = Math.PI / 2;
   },
   sonic(p, h, M) {
     const g = h.barrels[0].group;
@@ -511,7 +512,7 @@ const HEAD_EXTRA = {
     const g = h.barrels[0].group;
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2;
-      const rod = part(g, new THREE.CylinderGeometry(0.025, 0.04, 0.8, 4), M.steelLight, Math.cos(a) * 0.35, 1.2, Math.sin(a) * 0.35);
+      const rod = part(g, cylG(0.025, 0.04, 0.8, 4), M.steelLight, Math.cos(a) * 0.35, 1.2, Math.sin(a) * 0.35);
       rod.rotation.set(Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3);
       deco(g, new THREE.SphereGeometry(0.05, 6, 4), '#dfe8ff', Math.cos(a) * 0.48, 1.6, Math.sin(a) * 0.48);
     }
@@ -537,7 +538,7 @@ const HEAD_EXTRA = {
       const mir = part(g, box(0.05, 0.42, 0.34), M.steelLight, sx, 0.2, 0.5);
       mir.rotation.y = sx > 0 ? 0.35 : -0.35;
     }
-    part(p, new THREE.CylinderGeometry(0.6, 0.6, 0.06, 6), gold, 0, 0.2, 0);
+    part(p, cylG(0.6, 0.6, 0.06, 6), gold, 0, 0.2, 0);
   },
   howitzer(p, h, M) {
     const g = h.barrels[0].group;
@@ -551,7 +552,7 @@ const HEAD_EXTRA = {
     part(p, box(0.3, 0.3, 0.3), mat('#6a5a3a'), -0.7, 0.05, -0.55);
   },
   factory(p, h, M) {
-    part(p, new THREE.CylinderGeometry(0.1, 0.12, 0.7, 8), M.steelDark, 0.25, 0.95, -0.55);
+    part(p, cylG(0.1, 0.12, 0.7, 8), M.steelDark, 0.25, 0.95, -0.55);
     for (const sx of [-0.3, 0.3]) part(p, box(0.35, 0.25, 0.06), M.steelLight, sx, 0.55, -0.78);
     part(p, box(1.6, 0.08, 0.08), M.band, 0, 0.72, 0.56);
   },
@@ -612,7 +613,7 @@ function dressRarity(root, yaw, rarity, color, M) {
     const radar = new THREE.Group();
     radar.position.set(-0.55, 1.12, -0.85);
     yaw.add(radar);
-    part(radar, new THREE.CylinderGeometry(0.04, 0.05, 0.3, 5), M.steelLight, 0, 0.15, 0, false);
+    part(radar, cylG(0.04, 0.05, 0.3, 5), M.steelLight, 0, 0.15, 0, false);
     part(radar, box(0.42, 0.2, 0.04), M.steelLight, 0, 0.36, 0, false).rotation.x = -0.3;
     part(radar, box(0.04, 0.04, 0.16), M.steelLight, 0, 0.36, 0.08, false);
     mergeStatic(radar);
@@ -632,7 +633,7 @@ function dressRarity(root, yaw, rarity, color, M) {
     part(yaw, box(0.42, 0.14, 0.8), M.steel, sx * 0.88, 1.1, -0.1).rotation.z = -sx * 0.3;
     deco(yaw, box(0.04, 0.05, 0.75), trim, sx * 1.08, 1.02, -0.1).rotation.z = -sx * 0.3;
   }
-  part(yaw, new THREE.CylinderGeometry(0.02, 0.02, 0.8, 4), M.steelDark, -0.75, 1.5, -0.7, false);
+  part(yaw, cylG(0.02, 0.02, 0.8, 4), M.steelDark, -0.75, 1.5, -0.7, false);
   deco(yaw, new THREE.SphereGeometry(0.05, 5, 3), trim, -0.75, 1.92, -0.7);
   if (lvl < 3) return anim;
 
@@ -691,7 +692,7 @@ function addAccessory(root, yaw, acc, sk) {
       const b = part(root, new THREE.CapsuleGeometry(0.16, 0.34, 3, 6), bag, Math.cos(a) * 1.75, 0.18, Math.sin(a) * 1.75);
       b.rotation.set(Math.PI / 2, 0, a);
     }
-    part(yaw, new THREE.BoxGeometry(1.2, 0.06, 0.9), mat('#6a7a3a'), 0, 1.12, -0.2).rotation.x = -0.05;
+    part(yaw, boxG(1.2, 0.06, 0.9), mat('#6a7a3a'), 0, 1.12, -0.2).rotation.x = -0.05;
   } else if (acc === 'icicles') {
     part(yaw, new THREE.SphereGeometry(0.85, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat('#ffffff', { roughness: 0.6, metalness: 0 }), 0, 1.08, -0.1).scale.set(1.05, 0.35, 0.85);
     const ice = new THREE.MeshStandardMaterial({ color: '#cff4ff', roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.85, flatShading: true });
@@ -702,9 +703,9 @@ function addAccessory(root, yaw, acc, sk) {
     }
   } else if (acc === 'canisters') {
     for (const sx of [-0.95, 0.95]) {
-      part(yaw, new THREE.CylinderGeometry(0.2, 0.2, 0.7, 10), glow('#8fe04a'), sx, 0.75, -0.3, false);
-      part(yaw, new THREE.CylinderGeometry(0.22, 0.22, 0.08, 10), mat('#2a3a1e'), sx, 1.12, -0.3);
-      part(yaw, new THREE.CylinderGeometry(0.22, 0.22, 0.08, 10), mat('#2a3a1e'), sx, 0.38, -0.3);
+      part(yaw, cylG(0.2, 0.2, 0.7, 10), glow('#8fe04a'), sx, 0.75, -0.3, false);
+      part(yaw, cylG(0.22, 0.22, 0.08, 10), mat('#2a3a1e'), sx, 1.12, -0.3);
+      part(yaw, cylG(0.22, 0.22, 0.08, 10), mat('#2a3a1e'), sx, 0.38, -0.3);
     }
     const bubbles = part(yaw, new THREE.SphereGeometry(0.08, 6, 4), glow('#d8ff9a'), 0.95, 0.9, -0.3, false);
     anim.push((t) => { bubbles.position.y = 0.5 + ((t * 0.6) % 0.6); });
@@ -717,7 +718,7 @@ function addAccessory(root, yaw, acc, sk) {
     }
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      part(root, new THREE.BoxGeometry(0.05, 0.5, 0.05), glow(glowC), Math.cos(a) * 1.26, 0.6, Math.sin(a) * 1.26, false);
+      part(root, boxG(0.05, 0.5, 0.05), glow(glowC), Math.cos(a) * 1.26, 0.6, Math.sin(a) * 1.26, false);
     }
     for (const sx of [-0.55, 0.55]) part(yaw, new THREE.ConeGeometry(0.12, 0.5, 5), obs, sx, 1.3, -0.4);
   } else if (acc === 'crystals') {
@@ -735,7 +736,7 @@ function addAccessory(root, yaw, acc, sk) {
     const gold = mat('#e8c070', { metalness: 0.8, roughness: 0.3 });
     part(root, new THREE.TorusGeometry(1.35, 0.06, 6, 24), gold, 0, 0.96, 0).rotation.x = Math.PI / 2;
     for (const sx of [-0.8, 0.8]) {
-      part(yaw, new THREE.CylinderGeometry(0.03, 0.03, 1.4, 5), gold, sx, 1.6, -0.75);
+      part(yaw, cylG(0.03, 0.03, 1.4, 5), gold, sx, 1.6, -0.75);
       const flag = part(yaw, new THREE.PlaneGeometry(0.5, 0.35), mat('#c8203a', { roughness: 0.8, metalness: 0 }), sx + 0.26, 2.05, -0.75, false);
       flag.material = flag.material.clone();
       flag.material.side = THREE.DoubleSide;
@@ -745,14 +746,14 @@ function addAccessory(root, yaw, acc, sk) {
     for (const [y, r, c] of [[0.3, 1.52, '#ff3d9f'], [0.96, 1.28, '#3af0ff']]) {
       part(root, new THREE.TorusGeometry(r, 0.035, 6, 32), glow(c), 0, y, 0, false).rotation.x = Math.PI / 2;
     }
-    part(yaw, new THREE.BoxGeometry(1.74, 0.04, 0.04), glow('#ff3d9f'), 0, 1.1, 0.57, false);
-    part(yaw, new THREE.BoxGeometry(1.74, 0.04, 0.04), glow('#3af0ff'), 0, 0.36, 0.57, false);
+    part(yaw, boxG(1.74, 0.04, 0.04), glow('#ff3d9f'), 0, 1.1, 0.57, false);
+    part(yaw, boxG(1.74, 0.04, 0.04), glow('#3af0ff'), 0, 0.36, 0.57, false);
   } else if (acc === 'crown') {
     const gold = mat('#ffd24a', { metalness: 0.9, roughness: 0.25 });
     const crown = new THREE.Group();
     crown.position.set(0, 1.18, -0.45);
     yaw.add(crown);
-    part(crown, new THREE.CylinderGeometry(0.34, 0.34, 0.14, 12, 1, true), gold, 0, 0, 0);
+    part(crown, cylG(0.34, 0.34, 0.14, 12, 1, true), gold, 0, 0, 0);
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
       part(crown, new THREE.ConeGeometry(0.07, 0.22, 4), gold, Math.cos(a) * 0.32, 0.17, Math.sin(a) * 0.32);
@@ -768,7 +769,68 @@ function addAccessory(root, yaw, acc, sk) {
   return anim;
 }
 
+const HEAD_SCALE = 1.16;    // the weapon is the star: a bit bigger than its hull
 const HEADS = { carrier: headCarrier, barracks: headBarracks, factory: headFactory, helipad: headHelipad, scatter: headScatter, venom: headVenom, bouncer: headBouncer, harpoon: headHarpoon, minelayer: headMineLayer, sonic: headSonic, plasma: headPlasma, storm: headStorm, silo: headSilo, prism: headPrism, howitzer: headHowitzer, cannon: headCannon, gatling: headGatling, rocket: headRocket, tesla: headTesla, rail: headRail, sniper: headSniper, cryo: headCryo, flame: headFlame, mortar: headMortar, laser: headLaser };
+
+// Four hulls, so a turret's job reads from its silhouette on the map; the hull is painted in the
+// turret's own colour. All of them fill about the same box, which upgrades, trims and skins attach to.
+//   gun = sloped armour, tech = round drum with a glowing seam, heavy = wide with outriggers,
+//   chem = rounded casing with ribs
+const CHASSIS = {
+  scatter: 'heavy', rocket: 'heavy', mortar: 'heavy', silo: 'heavy', howitzer: 'heavy', bouncer: 'heavy', factory: 'heavy', carrier: 'heavy', helipad: 'heavy',
+  tesla: 'tech', laser: 'tech', plasma: 'tech', storm: 'tech', prism: 'tech', sonic: 'tech', rail: 'tech', minelayer: 'tech',
+  cryo: 'chem', venom: 'chem', flame: 'chem',
+};
+function chassis(root, yaw, kind, M) {
+  // hexagonal base: foundation, sloped body, colour band, painted buttresses
+  part(root, cylG(1.52, 1.62, 0.24, 6), M.steelDark, 0, 0.12, 0);
+  part(root, cylG(1.16, 1.42, 0.66, 6), M.steel, 0, 0.56, 0);
+  part(root, cylG(1.25, 1.25, 0.14, 6), M.band, 0, 0.95, 0);
+  const foot = [[-0.2, -0.32], [0.24, -0.32], [0.2, -0.05], [-0.06, 0.3], [-0.2, 0.3]];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    part(root, hullG(foot, 0.36, 0.04), i % 2 && kind !== 'heavy' ? M.steelDark : M.paint, Math.cos(a) * 1.28, 0.5, Math.sin(a) * 1.28).rotation.y = Math.PI / 2 - a;
+  }
+  if (kind === 'heavy') {
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
+      part(root, boxG(0.3, 0.2, 0.7), M.steelDark, c * 1.62, 0.26, s * 1.62).rotation.y = Math.PI / 2 - a;
+      part(root, cylG(0.24, 0.28, 0.12, 12), M.steelLight, c * 1.86, 0.08, s * 1.86);
+      part(root, cylG(0.07, 0.07, 0.4, 8), M.steelLight, c * 1.86, 0.28, s * 1.86);
+    }
+  }
+  // turntable
+  part(yaw, cylG(0.98, 1.04, 0.14, 24), M.steelDark, 0, 0.07, 0);
+  part(yaw, cylG(0.8, 0.9, 0.3, 24), M.steel, 0, 0.24, 0);
+  if (kind === 'tech') {
+    part(yaw, cylG(0.86, 0.92, 0.34, 24), M.paint, 0, 0.5, -0.08);
+    part(yaw, cylG(0.89, 0.89, 0.07, 24), M.band, 0, 0.71, -0.08);
+    part(yaw, cylG(0.66, 0.86, 0.34, 24), M.paint, 0, 0.92, -0.08);
+    for (const sx of [-0.45, 0.45]) part(yaw, boxG(0.3, 0.6, 0.34), M.steelLight, sx, 0.7, 0.55);
+    part(yaw, boxG(1.0, 0.5, 0.4), M.steelDark, 0, 0.58, -0.86);
+  } else if (kind === 'chem') {
+    part(yaw, new THREE.CapsuleGeometry(0.42, 0.75, 5, 18).rotateZ(Math.PI / 2).scale(1, 0.95, 1.45), M.paint, 0, 0.72, -0.08);
+    for (const sx of [-0.42, 0, 0.42]) part(yaw, boxG(0.12, 0.86, 1.32), M.steelDark, sx, 0.7, -0.08);
+    part(yaw, boxG(1.2, 0.4, 0.5), M.steelLight, 0, 0.55, -0.85);
+  } else {
+    const w = kind === 'heavy' ? 1.84 : 1.56;
+    const hull = kind === 'heavy'
+      ? [[-0.78, 0.36], [0.5, 0.36], [0.66, 0.52], [0.6, 0.92], [0.42, 1.08], [-0.62, 1.08], [-0.82, 0.86]]
+      : [[-0.7, 0.36], [0.56, 0.36], [0.74, 0.56], [0.3, 1.09], [-0.6, 1.09], [-0.86, 0.76]];
+    part(yaw, hullG(hull, w), M.paint);
+    // cheek plates and a bustle at the back
+    for (const sx of [-1, 1]) part(yaw, hullG([[-0.1, 0.42], [0.7, 0.42], [0.8, 0.58], [0.46, 0.98], [-0.1, 0.98]], 0.16, 0.03), M.steelLight, sx * (w / 2 - 0.2), 0, 0.05);
+    part(yaw, boxG(1.24, 0.46, 0.5), M.steelDark, 0, 0.6, -0.86);
+    part(yaw, boxG(0.9, 0.12, 0.3), M.steelLight, 0, 0.86, -0.86);
+  }
+}
+const PAINT = new Map();
+/** Factory look: the turret's colour, slightly dusty. Skins paint the hull themselves. */
+function paintOf(color, sk) {
+  if (sk !== SKINS.factory) return sk.steel;
+  if (!PAINT.has(color)) PAINT.set(color, `#${new THREE.Color(color).lerp(new THREE.Color(sk.steel), 0.14).multiplyScalar(0.84).getHexString()}`);
+  return PAINT.get(color);
+}
 
 export function createTurret(type, color, skinId = 'factory') {
   const root = new THREE.Group();
@@ -779,31 +841,20 @@ export function createTurret(type, color, skinId = 'factory') {
     steel: mat(sk.steel, { metalness: metal || 0.45, roughness: metal ? 0.28 : 0.45 }),
     steelDark: mat(sk.dark, { metalness: metal || 0.5, roughness: 0.5 }),
     steelLight: mat(sk.light, { metalness: metal || 0.55, roughness: 0.35, ...glowLight }),
+    paint: mat(paintOf(color, sk), { metalness: metal || 0.2, roughness: metal ? 0.28 : 0.5 }),
     band: sk.glow
       ? mat(sk.band, { metalness: 0.2, roughness: 0.4, emissive: sk.glow, emissiveIntensity: 2.4 })
       : mat(sk.band || color, { metalness: 0.2, roughness: 0.6 }),
   };
 
-  // Heavy hexagonal base
-  part(root, new THREE.CylinderGeometry(1.5, 1.6, 0.25, 6), M.steelDark, 0, 0.125, 0);
-  part(root, new THREE.CylinderGeometry(1.2, 1.45, 0.75, 6), M.steel, 0, 0.62, 0);
-  part(root, new THREE.CylinderGeometry(1.24, 1.24, 0.12, 6), M.band, 0, 0.95, 0);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
-    part(root, new THREE.BoxGeometry(0.28, 0.5, 0.28), M.steelDark, Math.cos(a) * 1.28, 0.45, Math.sin(a) * 1.28);
-  }
-
-  // Swivel torso (yaw)
   const yaw = new THREE.Group();
   yaw.position.y = 1.0;
   root.add(yaw);
-  part(yaw, new THREE.CylinderGeometry(0.85, 0.95, 0.35, 10), M.steelDark, 0, 0.18, 0);
-  part(yaw, new THREE.BoxGeometry(1.7, 0.75, 1.35), M.steel, 0, 0.72, -0.1);
-  part(yaw, new THREE.BoxGeometry(1.2, 0.4, 0.5), M.steelLight, 0, 0.55, -0.85);
-  const antenna = part(yaw, new THREE.CylinderGeometry(0.03, 0.03, 1.1, 4), M.steelDark, 0.6, 1.5, -0.6, false);
+  chassis(root, yaw, CHASSIS[type] || 'gun', M);
+  const antenna = part(yaw, cylG(0.03, 0.03, 1.1, 4), M.steelDark, 0.6, 1.5, -0.6, false);
   antenna.rotation.x = -0.2;
   deco(yaw, new THREE.SphereGeometry(0.07, 6, 4), '#ff3b3b', 0.6, 2.05, -0.72);
-  deco(yaw, new THREE.BoxGeometry(0.34, 0.18, 0.08), color, -0.55, 0.85, 0.58);
+  deco(yaw, boxG(0.34, 0.18, 0.08), color, -0.55, 0.85, 0.58);
   const rarityAnim = dressRarity(root, yaw, TURRETS[type]?.rarity, color, M);
   // fewer draw calls: the static base and torso pieces become one mesh per material
   mergeStatic(root);
@@ -812,14 +863,15 @@ export function createTurret(type, color, skinId = 'factory') {
   // Level pips on the back of the torso
   const pips = [];
   for (let i = 0; i < 5; i++) {
-    const pip = part(yaw, new THREE.BoxGeometry(0.2, 0.14, 0.06), glow('#ffd24a'), (i - 2) * 0.27, 0.95, -0.79, false);
+    const pip = part(yaw, boxG(0.2, 0.14, 0.06), glow('#ffd24a'), (i - 2) * 0.27, 0.95, -0.79, false);
     pip.visible = false;
     pips.push(pip);
   }
 
   // Elevating weapon head (pitch)
   const pitch = new THREE.Group();
-  pitch.position.set(0, 1.12, 0.1);
+  pitch.position.set(0, 1.16, 0.1);
+  pitch.scale.setScalar(HEAD_SCALE);
   yaw.add(pitch);
   const head = HEADS[type](pitch, M);
   HEAD_EXTRA[type]?.(pitch, head, M);
@@ -857,7 +909,7 @@ export function createTurret(type, color, skinId = 'factory') {
 // Each branch grows at tiers 1 / 3 / 5 and carries one notch per tier in the branch colour.
 // Everything is painted with vertex colours on one lit material (+ one glow mesh at tier 5),
 // so an upgraded turret costs at most two extra draw calls.
-const upgM = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.45, metalness: 0.4 });
+const upgM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.4, defines: { ...METAL } });
 function paint(parent, geo, hex, x, y, z) {
   const m = deco(parent, geo, hex, x, y, z);
   m.material = upgM;
@@ -893,27 +945,27 @@ function buildUpgrades(t) {
     for (let i = 0; i < p1; i++) paint(g, box(0.03, 0.2, 0.08), col(1), 1.26, 0.62, 0.12 - i * 0.12);
   }
   if (p1 >= 3) {
-    const drum = paint(g, new THREE.CylinderGeometry(0.3, 0.3, 0.3, 10), L.steel, 1.2, 1.02, -0.25);
+    const drum = paint(g, cylG(0.3, 0.3, 0.3, 10), L.steel, 1.2, 1.02, -0.25);
     drum.rotation.z = Math.PI / 2;
     paint(g, box(0.34, 0.06, 0.62), col(1), 1.2, 1.02, -0.25);
     paint(g, box(0.1, 0.1, 0.5), L.dark, 1.02, 1.1, 0.15);
   }
   if (p1 >= 5) {
-    const drum2 = paint(g, new THREE.CylinderGeometry(0.24, 0.24, 0.26, 10), L.light, 1.2, 1.02, 0.3);
+    const drum2 = paint(g, cylG(0.24, 0.24, 0.26, 10), L.light, 1.2, 1.02, 0.3);
     drum2.rotation.z = Math.PI / 2;
     for (const z of [-0.55, -0.35]) {
-      paint(g, new THREE.CylinderGeometry(0.06, 0.07, 0.4, 6), L.dark, 1.0, 1.35, z);
-      deco(g, new THREE.CylinderGeometry(0.05, 0.05, 0.03, 6), col(1), 1.0, 1.56, z);
+      paint(g, cylG(0.06, 0.07, 0.4, 6), L.dark, 1.0, 1.35, z);
+      deco(g, cylG(0.05, 0.05, 0.03, 6), col(1), 1.0, 1.56, z);
     }
   }
   // Branch 3: sensor mast behind the head (out of the first-person view).
   if (p2 >= 1) {
     const h = p2 >= 3 ? 1.1 : 0.55;
-    paint(g, new THREE.CylinderGeometry(0.04, 0.06, h, 6), L.dark, -0.25, 0.75 + h / 2, -0.95);
-    for (let i = 0; i < p2; i++) paint(g, new THREE.CylinderGeometry(0.07, 0.07, 0.05, 6), col(2), -0.25, 0.85 + i * 0.12, -0.95);
+    paint(g, cylG(0.04, 0.06, h, 6), L.dark, -0.25, 0.75 + h / 2, -0.95);
+    for (let i = 0; i < p2; i++) paint(g, cylG(0.07, 0.07, 0.05, 6), col(2), -0.25, 0.85 + i * 0.12, -0.95);
     paint(g, box(0.22, 0.14, 0.14), L.steel, -0.25, 0.8 + h, -0.95);
     if (p2 >= 3) {
-      const dish = paint(g, new THREE.CylinderGeometry(0.28, 0.12, 0.08, 10), L.light, -0.25, 1.62, -0.85);
+      const dish = paint(g, cylG(0.28, 0.12, 0.08, 10), L.light, -0.25, 1.62, -0.85);
       dish.rotation.x = Math.PI / 2 - 0.4;
     }
     if (p2 >= 5) {
@@ -957,7 +1009,7 @@ function buildScout(color = '#c7d43a') {
   part(body, new THREE.SphereGeometry(0.07, 6, 4), glow('#ff2a2a'), -0.13, 0.66, 0.95, false);
   part(body, new THREE.SphereGeometry(0.07, 6, 4), glow('#ff2a2a'), 0.13, 0.66, 0.95, false);
   const legs = [];
-  const legGeo = new THREE.BoxGeometry(0.08, 0.08, 0.85);
+  const legGeo = boxG(0.08, 0.08, 0.85);
   legGeo.translate(0, 0, 0.42);
   for (let i = 0; i < 6; i++) {
     const side = i < 3 ? -1 : 1;
@@ -981,21 +1033,21 @@ function buildHeavy() {
   const hull = mat('#5b6b47', { metalness: 0.35, roughness: 0.5 });
   const armor = mat('#44523a', { metalness: 0.4 });
   const tread = mat('#24262a', { metalness: 0.3, roughness: 0.8 });
-  part(body, new THREE.BoxGeometry(1.8, 0.7, 2.4), hull, 0, 0.8, 0);
-  const wedge = part(body, new THREE.BoxGeometry(1.7, 0.5, 0.8), armor, 0, 0.72, 1.3);
+  part(body, boxG(1.8, 0.7, 2.4), hull, 0, 0.8, 0);
+  const wedge = part(body, boxG(1.7, 0.5, 0.8), armor, 0, 0.72, 1.3);
   wedge.rotation.x = 0.55;
   for (const sx of [-1.05, 1.05]) {
-    part(body, new THREE.BoxGeometry(0.45, 0.62, 2.7), tread, sx, 0.34, 0);
-    part(body, new THREE.BoxGeometry(0.5, 0.12, 2.5), armor, sx, 0.72, 0);
+    part(body, boxG(0.45, 0.62, 2.7), tread, sx, 0.34, 0);
+    part(body, boxG(0.5, 0.12, 2.5), armor, sx, 0.72, 0);
   }
   const tur = new THREE.Group();
   tur.position.set(0, 1.3, -0.1);
   body.add(tur);
-  part(tur, new THREE.CylinderGeometry(0.62, 0.75, 0.5, 6), armor, 0, 0, 0);
-  const gunGeo = new THREE.CylinderGeometry(0.1, 0.12, 1.5, 6);
+  part(tur, cylG(0.62, 0.75, 0.5, 6), armor, 0, 0, 0);
+  const gunGeo = cylG(0.1, 0.12, 1.5, 6);
   gunGeo.rotateX(Math.PI / 2);
   part(tur, gunGeo, tread, 0, 0.05, 1.0);
-  part(body, new THREE.BoxGeometry(0.9, 0.3, 0.5), tread, 0, 1.1, -1.05);
+  part(body, boxG(0.9, 0.3, 0.5), tread, 0, 1.1, -1.05);
   const wp = part(body, new THREE.SphereGeometry(0.3, 8, 6), glow('#ff8a1a'), 0, 1.02, -1.3, false);
   return { g, body, legs: [], wp, tur, gait: 'tank' };
 }
@@ -1012,16 +1064,16 @@ function buildDrone() {
   const legs = [];
   for (let i = 0; i < 4; i++) {
     const a = Math.PI / 4 + i * Math.PI / 2;
-    const arm = part(body, new THREE.BoxGeometry(0.9, 0.06, 0.1), dark, Math.cos(a) * 0.45, 3.45, Math.sin(a) * 0.45);
+    const arm = part(body, boxG(0.9, 0.06, 0.1), dark, Math.cos(a) * 0.45, 3.45, Math.sin(a) * 0.45);
     arm.rotation.y = -a;
     const rotor = new THREE.Group();
     rotor.position.set(Math.cos(a) * 0.9, 3.55, Math.sin(a) * 0.9);
     body.add(rotor);
-    part(rotor, new THREE.BoxGeometry(0.7, 0.02, 0.08), mat('#d0d6dc'), 0, 0, 0, false);
-    part(rotor, new THREE.BoxGeometry(0.08, 0.02, 0.7), mat('#d0d6dc'), 0, 0, 0, false);
+    part(rotor, boxG(0.7, 0.02, 0.08), mat('#d0d6dc'), 0, 0, 0, false);
+    part(rotor, boxG(0.08, 0.02, 0.7), mat('#d0d6dc'), 0, 0, 0, false);
     legs.push({ pivot: rotor, phase: i });
   }
-  const wp = part(body, new THREE.BoxGeometry(0.22, 0.14, 0.3), glow('#ffd24a'), 0, 3.66, -0.1, false);
+  const wp = part(body, boxG(0.22, 0.14, 0.3), glow('#ffd24a'), 0, 3.66, -0.1, false);
   return { g, body, legs, wp, gait: 'fly' };
 }
 
@@ -1031,8 +1083,8 @@ function buildShield() {
   g.add(body);
   const plate = mat('#3a6a8a', { metalness: 0.5, roughness: 0.4 });
   const dark = mat('#1e2a36', { metalness: 0.5 });
-  part(body, new THREE.BoxGeometry(1.2, 0.9, 1.3), plate, 0, 1.0, 0);
-  part(body, new THREE.BoxGeometry(0.7, 0.45, 0.6), dark, 0, 1.6, 0.3);
+  part(body, boxG(1.2, 0.9, 1.3), plate, 0, 1.0, 0);
+  part(body, boxG(0.7, 0.45, 0.6), dark, 0, 1.6, 0.3);
   part(body, new THREE.SphereGeometry(0.08, 6, 4), glow('#8fe3ff'), -0.15, 1.65, 0.62, false);
   part(body, new THREE.SphereGeometry(0.08, 6, 4), glow('#8fe3ff'), 0.15, 1.65, 0.62, false);
   const legs = [];
@@ -1040,11 +1092,11 @@ function buildShield() {
     const pivot = new THREE.Group();
     pivot.position.set(sx, 0.7, 0);
     body.add(pivot);
-    part(pivot, new THREE.BoxGeometry(0.3, 0.75, 0.35), dark, 0, -0.35, 0);
+    part(pivot, boxG(0.3, 0.75, 0.35), dark, 0, -0.35, 0);
     legs.push({ pivot, phase: sx > 0 ? Math.PI : 0 });
   }
   // generator on the back = weak point
-  part(body, new THREE.CylinderGeometry(0.28, 0.28, 0.5, 10), dark, 0, 1.35, -0.75);
+  part(body, cylG(0.28, 0.28, 0.5, 10), dark, 0, 1.35, -0.75);
   const wp = part(body, new THREE.SphereGeometry(0.26, 10, 8), glow('#4fe0ff'), 0, 1.35, -0.95, false);
   const bubbleM = new THREE.MeshBasicMaterial({ color: '#5fd8ff', transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const bubble = new THREE.Mesh(new THREE.IcosahedronGeometry(1.55, 2), bubbleM);
@@ -1095,7 +1147,7 @@ function buildBoss() {
   const bone = mat('#d9cdb8', { metalness: 0.1, roughness: 0.7 });
   const hullB = part(body, new THREE.IcosahedronGeometry(2.0, 1), shell, 0, 2.1, 0);
   hullB.scale.set(1.1, 0.7, 1.45);
-  part(body, new THREE.BoxGeometry(3.2, 0.5, 3.6), plate, 0, 1.35, 0);
+  part(body, boxG(3.2, 0.5, 3.6), plate, 0, 1.35, 0);
   const legs = [];
   for (let i = 0; i < 4; i++) {
     const sx = i < 2 ? -1 : 1;
@@ -1103,7 +1155,7 @@ function buildBoss() {
     const pivot = new THREE.Group();
     pivot.position.set(sx * 1.7, 1.6, sz * 1.4);
     body.add(pivot);
-    const leg = part(pivot, new THREE.CylinderGeometry(0.28, 0.2, 2.2, 6), plate, sx * 0.45, -0.6, 0);
+    const leg = part(pivot, cylG(0.28, 0.2, 2.2, 6), plate, sx * 0.45, -0.6, 0);
     leg.rotation.z = sx * 0.45;
     part(pivot, new THREE.ConeGeometry(0.35, 0.6, 6), bone, sx * 0.95, -1.55, 0);
     legs.push({ pivot, phase: i * Math.PI * 0.5 });
@@ -1112,7 +1164,7 @@ function buildBoss() {
     const spike = part(body, new THREE.ConeGeometry(0.28, 1.2, 5), bone, (i - 3) * 0.45, 3.35 - Math.abs(i - 3) * 0.15, -0.8 - Math.abs(i - 3) * 0.1);
     spike.rotation.x = -0.5;
   }
-  const cannonGeo = new THREE.CylinderGeometry(0.22, 0.3, 2.0, 6);
+  const cannonGeo = cylG(0.22, 0.3, 2.0, 6);
   cannonGeo.rotateX(Math.PI / 2);
   part(body, cannonGeo, plate, -1.3, 2.0, 2.5);
   part(body, cannonGeo, plate, 1.3, 2.0, 2.5);
@@ -1144,7 +1196,7 @@ function buildRunner() {
     const pivot = new THREE.Group();
     pivot.position.set(sx, 0.62, 0);
     body.add(pivot);
-    part(pivot, new THREE.BoxGeometry(0.1, 0.6, 0.12), dark, 0, -0.3, 0);
+    part(pivot, boxG(0.1, 0.6, 0.12), dark, 0, -0.3, 0);
     legs.push({ pivot, phase: sx > 0 ? Math.PI : 0 });
   }
   const wp = part(body, new THREE.SphereGeometry(0.12, 8, 6), glow('#ff4a2a'), 0, 0.95, -0.2, false);
@@ -1156,20 +1208,20 @@ function buildMedic() {
   g.add(body);
   const white = mat('#e8ecef', { metalness: 0.2, roughness: 0.5 });
   const dark = mat('#2a3440', { metalness: 0.3 });
-  part(body, new THREE.BoxGeometry(0.7, 0.8, 0.5), white, 0, 1.05, 0);
-  part(body, new THREE.BoxGeometry(0.3, 0.1, 0.02), glow('#ff3b3b'), 0, 1.1, 0.26, false);
-  part(body, new THREE.BoxGeometry(0.1, 0.3, 0.02), glow('#ff3b3b'), 0, 1.1, 0.26, false);
+  part(body, boxG(0.7, 0.8, 0.5), white, 0, 1.05, 0);
+  part(body, boxG(0.3, 0.1, 0.02), glow('#ff3b3b'), 0, 1.1, 0.26, false);
+  part(body, boxG(0.1, 0.3, 0.02), glow('#ff3b3b'), 0, 1.1, 0.26, false);
   part(body, new THREE.SphereGeometry(0.24, 10, 8), white, 0, 1.62, 0.05);
-  part(body, new THREE.BoxGeometry(0.34, 0.1, 0.05), glow('#8fe3ff'), 0, 1.66, 0.27, false);
+  part(body, boxG(0.34, 0.1, 0.05), glow('#8fe3ff'), 0, 1.66, 0.27, false);
   const legs = [];
   for (const sx of [-0.2, 0.2]) {
     const pivot = new THREE.Group();
     pivot.position.set(sx, 0.65, 0);
     body.add(pivot);
-    part(pivot, new THREE.BoxGeometry(0.18, 0.65, 0.2), dark, 0, -0.32, 0);
+    part(pivot, boxG(0.18, 0.65, 0.2), dark, 0, -0.32, 0);
     legs.push({ pivot, phase: sx > 0 ? Math.PI : 0 });
   }
-  part(body, new THREE.BoxGeometry(0.5, 0.55, 0.3), dark, 0, 1.1, -0.38);
+  part(body, boxG(0.5, 0.55, 0.3), dark, 0, 1.1, -0.38);
   const wp = part(body, new THREE.SphereGeometry(0.2, 10, 8), glow('#3ee07a'), 0, 1.2, -0.58, false);
   const auraM = new THREE.MeshBasicMaterial({ color: '#3ee07a', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const aura = new THREE.Mesh(new THREE.RingGeometry(3.6, 4, 40), auraM);
@@ -1202,19 +1254,19 @@ function buildJuggernaut() {
   const armor = mat('#5a5f6a', { metalness: 0.6, roughness: 0.35 });
   const dark = mat('#23262c', { metalness: 0.5 });
   const accent = mat('#d0a030', { metalness: 0.4 });
-  part(body, new THREE.BoxGeometry(1.6, 1.1, 1.2), armor, 0, 1.5, 0);
+  part(body, boxG(1.6, 1.1, 1.2), armor, 0, 1.5, 0);
   for (const sx of [-1, 1]) {
-    part(body, new THREE.BoxGeometry(0.6, 0.5, 0.9), accent, sx * 1.05, 1.9, 0);
+    part(body, boxG(0.6, 0.5, 0.9), accent, sx * 1.05, 1.9, 0);
     part(body, cyl(0.16, 0.18, 1.2, 8), dark, sx * 1.05, 1.4, 0.6);
   }
-  part(body, new THREE.BoxGeometry(0.5, 0.35, 0.45), dark, 0, 2.2, 0.35);
-  part(body, new THREE.BoxGeometry(0.36, 0.08, 0.05), glow('#ff3b3b'), 0, 2.22, 0.58, false);
+  part(body, boxG(0.5, 0.35, 0.45), dark, 0, 2.2, 0.35);
+  part(body, boxG(0.36, 0.08, 0.05), glow('#ff3b3b'), 0, 2.22, 0.58, false);
   const legs = [];
   for (const sx of [-0.45, 0.45]) {
     const pivot = new THREE.Group();
     pivot.position.set(sx, 1.0, 0);
     body.add(pivot);
-    part(pivot, new THREE.BoxGeometry(0.45, 1.0, 0.55), dark, 0, -0.5, 0);
+    part(pivot, boxG(0.45, 1.0, 0.55), dark, 0, -0.5, 0);
     legs.push({ pivot, phase: sx > 0 ? Math.PI : 0 });
   }
   const wp = part(body, new THREE.SphereGeometry(0.26, 8, 6), glow('#ff8a1a'), 0, 1.6, -0.7, false);
@@ -1228,20 +1280,20 @@ function buildBomber() {
   const dark = mat('#20262e', { metalness: 0.5 });
   const fus = part(body, new THREE.CapsuleGeometry(0.45, 1.8, 4, 10), hull, 0, 4.2, 0);
   fus.rotation.x = Math.PI / 2;
-  part(body, new THREE.BoxGeometry(3.0, 0.1, 0.8), dark, 0, 4.25, 0);
-  part(body, new THREE.BoxGeometry(1.2, 0.08, 0.5), dark, 0, 4.3, -1.1);
+  part(body, boxG(3.0, 0.1, 0.8), dark, 0, 4.25, 0);
+  part(body, boxG(1.2, 0.08, 0.5), dark, 0, 4.3, -1.1);
   const legs = [];
   for (const sx of [-1.35, 1.35]) {
     part(body, cyl(0.22, 0.22, 0.8, 8), hull, sx, 4.15, 0.1);
     const fan = new THREE.Group();
     fan.position.set(sx, 4.15, 0.52);
     body.add(fan);
-    part(fan, new THREE.BoxGeometry(0.5, 0.05, 0.05), mat('#c9d3dd'), 0, 0, 0, false);
+    part(fan, boxG(0.5, 0.05, 0.05), mat('#c9d3dd'), 0, 0, 0, false);
     legs.push({ pivot: fan, phase: 0 });
     part(body, new THREE.CircleGeometry(0.16, 10), glow('#ff9a3a'), sx, 4.15, -0.31, false).rotation.y = Math.PI;
   }
   part(body, new THREE.SphereGeometry(0.2, 8, 6), glow('#8fe3ff'), 0, 4.45, 0.9, false);
-  const wp = part(body, new THREE.BoxGeometry(0.4, 0.2, 0.5), glow('#ffd24a'), 0, 3.85, 0, false);
+  const wp = part(body, boxG(0.4, 0.2, 0.5), glow('#ffd24a'), 0, 3.85, 0, false);
   return { g, body, legs, wp, gait: 'flyspin' };
 }
 

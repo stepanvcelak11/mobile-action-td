@@ -90,13 +90,13 @@ function finish(t, ws, wt) {
   t.wrapS = ws ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   t.wrapT = wt ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = COARSE ? 2 : 4;
+  t.anisotropy = COARSE ? 1 : 4;
   return t;
 }
 
 /** Ground material: vertex colours × detail sampled at two scales, so the tiling never shows. */
 export function groundMaterial(theme) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0, map: groundTexture(theme.decor) });
+  const m = new (COARSE ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial)({ vertexColors: true, map: groundTexture(theme.decor), ...(COARSE ? {} : { roughness: 0.96, metalness: 0 }) });
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
       vec3 dA = texture2D( map, vMapUv ).rgb;

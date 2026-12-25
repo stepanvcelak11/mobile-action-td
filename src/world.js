@@ -1,5 +1,6 @@
 // World: themed ground, waypoint roads (one or more), build plots, spawn portals, base, decor.
 import * as THREE from 'three';
+import { boxG, cylG, METAL } from './shapes.js';
 import { liteKey } from './lite.js';
 import { mergeStatic, referenced } from './merge.js';
 import { groundMaterial, roadTexture, roadStrip, shadeByHeight, buildClouds, buildMountains, padTexture, swirlTexture } from './surface.js';
@@ -99,7 +100,7 @@ function ribbon(path, columns, y) {
 }
 
 function buildGround(roadDist, theme) {
-  const g = new THREE.PlaneGeometry(190, 190, 136, 136);
+  const g = new THREE.PlaneGeometry(190, 190, 100, 100);
   g.rotateX(-Math.PI / 2);
   const uv = g.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, g.attributes.position.getX(i) / 7, g.attributes.position.getZ(i) / 7);
@@ -123,6 +124,7 @@ function buildGround(roadDist, theme) {
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   g.computeVertexNormals();
   const mesh = new THREE.Mesh(g, groundMaterial(theme));
+  mesh.renderOrder = 0.5;      // after the other solid things: pixels they cover are not shaded twice
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -539,9 +541,9 @@ function buildBase(path) {
   const dir = new THREE.Vector3().subVectors(end, prev).normalize();
   g.position.set(end.x + dir.x * 1.6, 0, end.z + dir.z * 1.6);
   g.lookAt(prev.x, 0, prev.z);
-  const wallM = new THREE.MeshStandardMaterial({ color: '#b9b1a0', flatShading: true, roughness: 0.85 });
-  const darkM = new THREE.MeshStandardMaterial({ color: '#4d5561', flatShading: true, roughness: 0.6, metalness: 0.4 });
-  const roofM = new THREE.MeshStandardMaterial({ color: '#2f6f9f', flatShading: true, roughness: 0.5 });
+  const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0.1, defines: { ...METAL }, ...o });
+  const wallM = M('#c3baa6'), stoneM = M('#968d7c'), darkM = M('#434d5a', { metalness: 0.4, roughness: 0.5 });
+  const roofM = M('#2c74b8', { roughness: 0.45 }), goldM = M('#e8ab2e', { metalness: 0.5, roughness: 0.35 });
   const add = (geo, mat, x, y, z) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
@@ -549,35 +551,58 @@ function buildBase(path) {
     g.add(m);
     return m;
   };
-  add(new THREE.CylinderGeometry(4.2, 4.6, 0.6, 8), darkM, 0, 0.3, 0);
-  add(new THREE.CylinderGeometry(3.0, 3.3, 2.6, 8), wallM, 0, 1.9, 0);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    add(new THREE.BoxGeometry(0.7, 0.6, 0.5), wallM, Math.cos(a) * 3.0, 3.45, Math.sin(a) * 3.0).rotation.y = -a;
+  const lit = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
+  const lightM = lit('#6fe6ff'), lampM = lit('#ffc45a');
+  // foundation in two steps with a light strip, then the curtain wall with a parapet
+  add(cylG(4.3, 4.7, 0.45, 8), darkM, 0, 0.22, 0);
+  add(cylG(3.9, 4.15, 0.4, 8), stoneM, 0, 0.62, 0);
+  add(cylG(4.0, 4.0, 0.07, 8), lightM, 0, 0.46, 0).castShadow = false;
+  add(cylG(2.95, 3.35, 2.4, 8), wallM, 0, 1.95, 0);
+  add(cylG(3.25, 3.0, 0.35, 8), stoneM, 0, 3.2, 0);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + Math.PI / 16;
+    add(boxG(0.62, 0.5, 0.34, 0.05), wallM, Math.sin(a) * 2.98, 3.6, Math.cos(a) * 2.98).rotation.y = a;
   }
-  add(new THREE.CylinderGeometry(1.4, 1.6, 3.2, 8), wallM, 0, 4.4, 0);
-  add(new THREE.ConeGeometry(1.9, 1.8, 8), roofM, 0, 6.9, 0);
-  add(new THREE.BoxGeometry(1.4, 1.6, 0.4), darkM, 0, 1.2, 3.15);
-  // detail: windows on the keep, banners on poles, torches by the gate, a front step
-  const glassM = new THREE.MeshStandardMaterial({ color: '#1c2a3a', emissive: '#ffb84a', emissiveIntensity: 0.6, flatShading: true, roughness: 0.3 });
+  // four corner towers with blue roofs and gold tips
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4, x = Math.sin(a) * 3.15, z = Math.cos(a) * 3.15;
+    add(cylG(0.72, 0.86, 3.6, 12), wallM, x, 2.2, z);
+    add(cylG(0.9, 0.74, 0.35, 12), stoneM, x, 4.05, z);
+    add(new THREE.ConeGeometry(0.98, 1.35, 18), roofM, x, 4.9, z);
+    add(new THREE.SphereGeometry(0.11, 10, 8), goldM, x, 5.62, z);
+    add(boxG(0.16, 0.6, 0.12, 0.02), lampM, x + Math.sin(a) * 0.74, 3.0, z + Math.cos(a) * 0.74).rotation.y = a;
+  }
+  // keep: main tower with buttresses, balcony, windows and a tall roof
+  add(cylG(1.45, 1.75, 3.0, 12), wallM, 0, 4.7, 0);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + 0.26;
-    add(new THREE.BoxGeometry(0.32, 0.55, 0.12), glassM, Math.sin(a) * 1.5, 4.9, Math.cos(a) * 1.5).rotation.y = a;
-    add(new THREE.BoxGeometry(0.34, 0.5, 0.12), glassM, Math.sin(a + 0.52) * 3.2, 2.2, Math.cos(a + 0.52) * 3.2).rotation.y = a + 0.52;
+    add(boxG(0.3, 2.6, 0.5, 0.05), stoneM, Math.sin(a + 0.52) * 1.62, 4.5, Math.cos(a + 0.52) * 1.62).rotation.set(-0.1, a + 0.52, 0, 'YXZ');
+    add(boxG(0.36, 0.7, 0.12, 0.02), lampM, Math.sin(a) * 1.56, 5.0, Math.cos(a) * 1.56).rotation.y = a;
+    add(boxG(0.36, 0.55, 0.12, 0.02), lampM, Math.sin(a) * 3.13, 2.3, Math.cos(a) * 3.13).rotation.y = a;
   }
-  const flagM = new THREE.MeshStandardMaterial({ color: '#e84a3a', flatShading: true, roughness: 0.8, side: THREE.DoubleSide });
-  const goldM = new THREE.MeshStandardMaterial({ color: '#ffc233', flatShading: true, roughness: 0.4, metalness: 0.5 });
+  add(cylG(1.95, 1.5, 0.4, 12), stoneM, 0, 6.3, 0);
+  add(cylG(1.98, 1.98, 0.08, 12), goldM, 0, 6.52, 0);
+  add(new THREE.ConeGeometry(1.75, 1.7, 24), roofM, 0, 7.4, 0);
+  add(cylG(0.32, 0.5, 0.3, 14), goldM, 0, 8.1, 0);
+  // gate: dark arch, portcullis bars, gold lintel, lamps and steps
+  add(boxG(2.1, 2.5, 0.6, 0.08), stoneM, 0, 1.75, 3.1);
+  add(boxG(1.45, 1.95, 0.4, 0.05), darkM, 0, 1.6, 3.28);
+  for (let i = 0; i < 4; i++) add(boxG(0.1, 1.8, 0.1, 0.01), goldM, -0.48 + i * 0.32, 1.6, 3.52);
+  add(boxG(2.3, 0.28, 0.8, 0.06), goldM, 0, 3.02, 3.15);
+  for (const [w, y, z] of [[2.5, 0.5, 4.1], [2.2, 0.72, 3.75]]) add(boxG(w, 0.24, 0.7, 0.04), wallM, 0, y, z);
+  const flagM = M('#e2402f', { roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
   for (const sx of [-1, 1]) {
-    add(new THREE.CylinderGeometry(0.06, 0.08, 4.2, 6), darkM, sx * 3.6, 2.4, 2.4);
-    add(new THREE.BoxGeometry(0.05, 1.3, 0.85), flagM, sx * 3.6, 3.7, 2.85);
-    add(new THREE.SphereGeometry(0.12, 6, 4), goldM, sx * 3.6, 4.55, 2.4);
-    add(new THREE.BoxGeometry(0.14, 0.5, 0.14), darkM, sx * 1.0, 1.6, 3.4);
-    add(new THREE.OctahedronGeometry(0.13, 0), new THREE.MeshBasicMaterial({ color: '#ffb040', toneMapped: false }), sx * 1.0, 1.98, 3.4).castShadow = false;
+    add(cylG(0.06, 0.08, 4.4, 8), darkM, sx * 3.9, 2.5, 2.6);
+    add(new THREE.BoxGeometry(0.05, 1.5, 0.95), flagM, sx * 3.9, 3.85, 3.1);
+    add(new THREE.SphereGeometry(0.13, 10, 8), goldM, sx * 3.9, 4.75, 2.6);
+    add(boxG(0.3, 0.3, 0.3, 0.04), darkM, sx * 1.35, 2.2, 3.5);
+    add(new THREE.SphereGeometry(0.17, 10, 8), lampM, sx * 1.35, 2.46, 3.5).castShadow = false;
   }
-  add(new THREE.BoxGeometry(2.2, 0.22, 0.9), wallM, 0, 0.7, 3.7);
-  add(new THREE.BoxGeometry(1.6, 0.25, 0.3), goldM, 0, 2.1, 3.36);
-  const crystalM = new THREE.MeshStandardMaterial({ color: '#58e1ff', emissive: '#1fb8ff', emissiveIntensity: 2.5, flatShading: true, roughness: 0.2 });
-  const crystal = add(new THREE.OctahedronGeometry(0.8, 0), crystalM, 0, 9.0, 0);
+  mergeStatic(g);
+  const crystalM = new THREE.MeshStandardMaterial({ color: '#58e1ff', emissive: '#1fb8ff', emissiveIntensity: 1.6, flatShading: true, roughness: 0.2 });
+  const crystal = add(new THREE.OctahedronGeometry(0.75, 0).scale(0.8, 1.25, 0.8), crystalM, 0, 9.4, 0);
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.05, 6, 36).rotateX(Math.PI / 2), lightM);
+  crystal.add(halo);
   crystal.castShadow = false;
   g.userData = { crystal, crystalM };
   return g;

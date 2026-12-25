@@ -310,7 +310,7 @@ export const TARGETED_ABILITIES = ['strike', 'freeze', 'nuke', 'tarpit', 'blackh
 
 // Turret skins: palette + a unique accessory model + an attack style (tracer, trail and impact colours).
 export const SKINS = {
-  factory: { name: 'Factory', rarity: 'common', price: 0, steel: '#8592a0', dark: '#465361', light: '#c9d2da', acc: null, fx: null, desc: 'Standard issue.' },
+  factory: { name: 'Factory', rarity: 'common', price: 0, steel: '#77848f', dark: '#3d4955', light: '#a3afba', acc: null, fx: null, desc: 'Standard issue.' },
   desert: { name: 'Desert Raider', rarity: 'rare', price: 80, steel: '#b89868', dark: '#6a5238', light: '#e0c898', acc: 'sandbags', fx: { tracer: '#ffd08a', trail: '#ff9a3a', spark: '#ffcc66' }, desc: 'Sandbag fort and dusty amber tracers.' },
   arctic: { name: 'Arctic Ops', rarity: 'rare', price: 80, steel: '#e6eef6', dark: '#8a9aac', light: '#ffffff', band: '#4fc3ff', acc: 'icicles', fx: { tracer: '#dff8ff', trail: '#6fd8ff', spark: '#bff0ff' }, desc: 'Snow cap, icicles and ice-blue shots.' },
   toxic: { name: 'Biohazard', rarity: 'epic', price: 160, steel: '#55703a', dark: '#2a3a1e', light: '#8fb84a', band: '#8fe04a', glow: '#8fe04a', acc: 'canisters', fx: { tracer: '#d8ff9a', trail: '#6ae04a', spark: '#8fe04a' }, desc: 'Glowing canisters, green acid shots.' },
