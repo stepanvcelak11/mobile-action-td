@@ -179,19 +179,34 @@ export function abilityIcon(id) {
 }
 
 export function coinIcon() {
-  return '<svg class="cur" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffc62e" stroke="#b87800" stroke-width="2"/><circle cx="12" cy="12" r="6" fill="none" stroke="#fff3b0" stroke-width="1.6"/></svg>';
+  return `<svg class="cur" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12.6" r="10.4" fill="#6e4508"/><circle cx="12" cy="11.6" r="10.2" fill="#c98a1c"/><circle cx="12" cy="11.4" r="8.9" fill="#f0b63a"/>
+    <path d="M12 2.5a8.9 8.9 0 00-8.9 8.9c0 2.4 1 4.6 2.5 6.2L18.3 5.1A8.9 8.9 0 0012 2.5z" fill="#ffd673"/><circle cx="12" cy="11.4" r="6.5" fill="#d99a26"/><circle cx="12" cy="12" r="6" fill="#efb23a"/>
+    <path d="M14.9 8.6c-1.500-1.200-5.400-1.300-5.400.8 0 2.300 5.200 1.300 5.200 3.700 0 2.100-3.900 2.100-5.700.7" fill="none" stroke="#7d500c" stroke-width="1.900" stroke-linecap="round"/></svg>`;
 }
 export function gemIcon() {
-  return '<svg class="cur" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l4 6-10 13L2 9z" fill="#3fd0ff" stroke="#0a6a9a" stroke-width="1.5"/><path d="M2 9h20M9 3l3 6 3-6M12 9v13" fill="none" stroke="#bff0ff" stroke-width="1.1"/></svg>';
+  return `<svg class="cur" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 3h11L22 9.200 12 22 2 9.200z" fill="#0c4a6c"/><path d="M7 3.900h10l3.900 5.200H3.100z" fill="#5cc4e8"/><path d="M7 3.900L8.500 9.100H3.100zM17 3.900l-1.500 5.200h5.400z" fill="#2f93bd"/><path d="M8.500 9.100L12 3.900l3.500 5.200z" fill="#a9e6f8"/>
+    <path d="M3.300 9.800h5L11.600 20z" fill="#2583ad"/><path d="M20.700 9.800h-5L12.400 20z" fill="#14608a"/><path d="M9 9.800h6L12 19.800z" fill="#49b4dc"/><path d="M5 8.300L7.200 5" stroke="#e8fbff" stroke-width=".9" stroke-linecap="round"/></svg>`;
 }
 export function trophyIcon() {
-  return '<svg class="cur" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 01-10 0z" fill="#ffcf5a" stroke="#a86a00" stroke-width="1.5"/><path d="M7 5H3c0 3 2 5 4 5M17 5h4c0 3-2 5-4 5" fill="none" stroke="#ffcf5a" stroke-width="2"/><path d="M12 13v4M8 21h8l-1-4H9z" fill="#ffcf5a" stroke="#a86a00" stroke-width="1.2"/></svg>';
+  return `<svg class="cur" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5H3.200c0 3.400 2 5.600 4.800 5.800M17 5h3.800c0 3.400-2 5.600-4.800 5.800" fill="none" stroke="#b97d1c" stroke-width="1.900"/><path d="M6.500 2.500h11V8a5.500 5.500 0 01-11 0z" fill="#e6a932"/><path d="M6.500 2.500H11v11C8.200 13 6.500 10.800 6.500 8z" fill="#ffd673"/>
+    <path d="M10.700 13h2.600v4h-2.600z" fill="#b97d1c"/><path d="M8.300 16.800h7.400l1.300 4.700H7z" fill="#4a3a2a"/><path d="M8.300 16.800h7.400l.4 1.400H7.900z" fill="#6d5740"/></svg>`;
 }
-export function chestIcon(kind, color) {
-  return `<svg viewBox="0 0 64 56" aria-hidden="true" class="chest-svg"><path d="M6 24h52v26a4 4 0 01-4 4H10a4 4 0 01-4-4z" fill="${color}" stroke="#1b1208" stroke-width="3"/>
-    <path d="M6 24c0-12 8-18 26-18s26 6 26 18z" fill="${color}" stroke="#1b1208" stroke-width="3" class="chest-lid"/>
-    <path d="M6 24h52" stroke="#1b1208" stroke-width="3"/><rect x="27" y="20" width="10" height="13" rx="2" fill="#ffe28a" stroke="#1b1208" stroke-width="2.5"/>
-    <path d="M14 8v46M50 8v46" stroke="rgba(0,0,0,0.25)" stroke-width="5"/></svg>`;
+// Field crates: weathered metal, corner plates and a lamp. The better the chest, the more trim it has.
+const CRATE = {
+  wood: { body: '#7d6143', dark: '#523d29', top: '#9a7a56', trim: '#4b4f52', lamp: '#c9a56a' },
+  iron: { body: '#66717c', dark: '#434c55', top: '#8996a1', trim: '#2f363d', lamp: '#9fdcff' },
+  gold: { body: '#b98a2e', dark: '#7d5a18', top: '#e3b654', trim: '#3c3426', lamp: '#fff0b8' },
+  epic: { body: '#69489a', dark: '#432b69', top: '#8f6bc4', trim: '#2a2436', lamp: '#f0b0ff' },
+};
+export function chestIcon(kind) {
+  const c = CRATE[kind] || CRATE.iron;
+  return `<svg viewBox="0 0 64 56" aria-hidden="true" class="chest-svg"><ellipse cx="32" cy="52.500" rx="28" ry="3" fill="rgba(0,0,0,.4)"/>
+    <path d="M6 26h52v23a3 3 0 01-3 3H9a3 3 0 01-3-3z" fill="${c.body}"/><path d="M6 40h52v9a3 3 0 01-3 3H9a3 3 0 01-3-3z" fill="${c.dark}"/>
+    ${kind === 'wood' ? '<path d="M6 34h52M6 43h52" stroke="rgba(0,0,0,.3)" stroke-width="1.500"/>' : '<path d="M20 32h7M37 32h7M20 46h24" stroke="rgba(0,0,0,.28)" stroke-width="2"/>'}
+    <g class="chest-lid"><path d="M4 26l5-15a4 4 0 014-3h38a4 4 0 014 3l5 15z" fill="${c.top}"/><path d="M10 11.500a3 3 0 013-2h38a3 3 0 013 2z" fill="#fff" opacity=".35"/><path d="M4 26l2-6h52l2 6z" fill="rgba(0,0,0,.18)"/>
+    <path d="M13 8h7l-2 18h-9zM44 8h7l4 18h-9z" fill="${c.trim}"/><path d="M14 8h2l-3 18h-2zM45 8h2l2 18h-2z" fill="#fff" opacity=".14"/></g>
+    <path d="M9 26h9v26H9zM46 26h9v26h-9z" fill="${c.trim}"/><g fill="#fff" opacity=".3"><circle cx="13.500" cy="31" r="1.400"/><circle cx="13.500" cy="47" r="1.400"/><circle cx="50.500" cy="31" r="1.400"/><circle cx="50.500" cy="47" r="1.400"/></g>
+    <path d="M4 25h56v2.500H4z" fill="rgba(0,0,0,.45)"/><path d="M25 20h14v13a3 3 0 01-3 3h-8a3 3 0 01-3-3z" fill="${c.trim}"/><path d="M25 20h14v2H25z" fill="#fff" opacity=".22"/><circle cx="32" cy="28" r="3.600" fill="${c.lamp}"/><circle cx="31" cy="27" r="1.300" fill="#fff"/></svg>`;
 }
 
 const ICO6 = {

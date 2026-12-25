@@ -9,7 +9,9 @@ import {
   tlevel, levelBonus, canLevel, levelUp, CARD_NEED, COIN_NEED, MAX_TLEVEL, CHESTS, rollChest, grant,
   ROAD, claimRoad, roadClaimable, PASS, PASS_TIER_XP, PASS_PRICE, passTier, SEASON, seasonDaysLeft, claimPass, buyPremium, passClaimable,
   questText, claimQuest, questsClaimable, dailyDeals, buyDeal, SHOP_CHESTS, SHOP_COINS, canPay, pay, claimGift,
-  buySkin, selectSkin, skinOf, refreshDaily, DEFAULT_SETTINGS,
+  buySkin, selectSkin, skinOf, refreshDaily, DEFAULT_SETTINGS, TURRET_DROP, dealDone, GIFTS, giftDay, seasonOnly, skinHidden,
+  claimRoadAll, claimPassAll, passBonus, claimPassBonus, passPremiumTotal, PASS_BONUS_XP,
+  claimWeekly, weeklyClaimable, weekDaysLeft, questBonusReady, claimQuestBonus, QUEST_BONUS_GEMS,
   abilityLevel, abilityPower, abilityCdMult, canLevelAbility, levelAbility, AB_MAX, AB_CARD_NEED, AB_COIN_NEED,
   powerState, buyGadget, buyStar, selectPower, buyGear, buyHyper, setLoadout, slotInfo, startUnlock, skipCost, takeSlot,
   deckOf, setDeck, DECK_SIZE,
@@ -57,7 +59,8 @@ export function rewardHtml(rw) {
   for (const [a, n] of Object.entries(rw.abilities || {})) parts.push(`<span class="rchip">${abilityIcon(a)}×${n}</span>`);
   for (const [a, n] of Object.entries(rw.abCards || {})) parts.push(`<span class="rchip">${abilityIcon(a)}${n} cards</span>`);
   for (const [t, n] of Object.entries(rw.cards || {})) parts.push(`<span class="rchip">${turretIcon(t)}×${n}</span>`);
-  if (rw.skin) parts.push(`<span class="rchip skin" style="--rc:${RARITY_COLORS[SKINS[rw.skin].rarity]}">${pic(turretPortrait('cannon', rw.skin), 'rc-pic')}${SKINS[rw.skin].name}</span>`);
+  if (rw.dupGems) parts.push(`<span class="rchip">${SKINS[rw.skin].name} owned → ${gemIcon()}${rw.dupGems}</span>`);
+  else if (rw.skin) parts.push(`<span class="rchip skin" style="--rc:${RARITY_COLORS[SKINS[rw.skin].rarity]}">${pic(turretPortrait('cannon', rw.skin), 'rc-pic')}${SKINS[rw.skin].name}</span>`);
   if (rw.passXp) parts.push(`<span class="rchip">+${rw.passXp} XP</span>`);
   return parts.join('');
 }
@@ -78,7 +81,7 @@ function rewardTile(rw) {
 function tileHtml(rw, state, attrs = '') {
   const t = rewardTile(rw);
   const badge = state === 'claimed' ? '<span class="rt-ok">✓</span>' : state === 'locked' ? `<span class="rt-lock">${uiIcon('lock')}</span>` : state === 'ready' ? '<span class="rt-claim">CLAIM</span>' : '';
-  return `<button class="rtile ${t.cls} ${state}" style="--rc:${t.rc}" ${attrs} ${state === 'ready' ? '' : 'tabindex="-1"'}>
+  return `<button class="rtile ${t.cls} ${state}" style="--rc:${t.rc}" ${attrs}>
     <div class="rt-art">${t.art}</div><b>${t.amt}</b><small>${t.lbl}</small>${badge}</button>`;
 }
 const fmtTime = (ms) => {
@@ -94,6 +97,7 @@ let tab = 'battle';
 let armoryTab = 'turrets';
 let selectedMap = null;
 let detailTab = 'info';
+let shopTab = 'today';
 
 export function initMenu(h) {
   handlers = h;
@@ -139,7 +143,7 @@ function renderTop() {
   $('m-coins').innerHTML = `${coinIcon()}<b>${P.coins}</b>`;
   $('m-gems').innerHTML = `${gemIcon()}<b>${P.gems}</b>`;
   const readySlots = P.slots.filter((_, i) => slotInfo(i)?.state === 'ready').length;
-  const badge = { battle: questsClaimable() + (P.daily.gift ? 0 : 1) + P.pendingChests.length + readySlots, pass: passClaimable(), road: roadClaimable(), shop: P.daily.gift ? 0 : 1, armory: TURRET_ORDER.filter(canLevel).length };
+  const badge = { battle: questsClaimable() + P.pendingChests.length + readySlots, pass: passClaimable() + weeklyClaimable(), road: roadClaimable(), shop: P.daily.gift ? 0 : 1, armory: TURRET_ORDER.filter(canLevel).length };
   document.querySelectorAll('.bottomnav [data-tab]').forEach((b) => {
     b.classList.toggle('active', b.dataset.tab === tab);
     const n = badge[b.dataset.tab] || 0;
@@ -227,25 +231,22 @@ function renderBattle(c) {
         ${isNewbie() ? `<div class="card-panel welcome-card"><h3>Welcome, Commander</h3>
           <p>Build turrets next to the road, start the wave, then <b>tap a turret to jump inside and aim it yourself</b>. Headshots hit twice as hard.</p>
           <p class="wc-next">Win your first battle to unlock chests, daily quests, the Shop, the Battle Pass and the Trophy Road.</p></div>` : ''}
-        <div id="daily-card"></div>
         <div class="card-panel slots-panel">
           <h3>Chest slots <small>win matches to fill them · one unlocks at a time</small></h3>
           <div class="cslots">${[0, 1, 2, 3].map(slotHtml).join('')}</div>
           ${P.pendingChests.length ? `<div class="chest-row">${P.pendingChests.map((k, i) => `<button class="chest-btn" data-i="${i}">${chestIcon(k, CHESTS[k].color)}<small>OPEN</small></button>`).join('')}</div>` : ''}
         </div>
         <div class="card-panel">
-          <h3>Daily quests <small>reset at midnight</small></h3>
+          <h3>Daily quests <small>finish all three for ${QUEST_BONUS_GEMS} gems</small></h3>
           ${P.quests.list.map((q, i) => `<div class="quest${q.claimed ? ' done' : ''}">
               <div class="q-main"><div class="q-text">${questText(q)}</div>
               <div class="bar"><i style="width:${Math.min(100, (q.prog / q.goal) * 100)}%"></i></div>
               <small>${Math.min(q.prog, q.goal)}/${q.goal} · ${coinIcon()}${q.coins} · +${q.xp} pass XP</small></div>
               ${q.claimed ? '<span class="ok">✓</span>' : `<button class="btn ${q.prog >= q.goal ? 'primary' : ''}" data-q="${i}" ${q.prog >= q.goal ? '' : 'disabled'}>CLAIM</button>`}
             </div>`).join('')}
+          ${questBonusReady() ? `<button class="btn primary q-bonus" id="b-qbonus">CLAIM THE BONUS · ${gemIcon()}${QUEST_BONUS_GEMS}</button>` : ''}
         </div>
-        <div class="card-panel gift">
-          <div><h3>Daily gift</h3><small>Free coins and an ability charge every day</small></div>
-          <button class="btn ${P.daily.gift ? '' : 'primary'}" id="b-gift" ${P.daily.gift ? 'disabled' : ''}>${P.daily.gift ? 'CLAIMED' : 'CLAIM'}</button>
-        </div>
+        <div id="daily-card"></div>
       </section>
     </div>`;
   $('b-play').addEventListener('click', () => showBriefing(m.id, 'campaign'));
@@ -275,7 +276,7 @@ function renderBattle(c) {
     openChest(k);
   }));
   c.querySelectorAll('.cslot[data-slot]').forEach((b) => b.addEventListener('click', () => slotClick(+b.dataset.slot)));
-  $('b-gift').addEventListener('click', () => { const rw = claimGift(); if (rw) { toastReward(rw); renderMenu(); } });
+  $('b-qbonus')?.addEventListener('click', () => { const rw = claimQuestBonus(); if (rw) { sfx('reward'); toastReward(rw); renderMenu(); } });
 }
 function slotClick(i) {
   const info = slotInfo(i);
@@ -296,10 +297,11 @@ function slotClick(i) {
 
 /** Choose the 6 turrets you can build in a match. */
 let dkSlot = 0;
-export function openDeck(back) {
+export function openDeck(back, want) {
   const d = deckOf();
   if (dkSlot >= d.length) dkSlot = 0;
   const full = d.length >= DECK_SIZE;
+  if (want && d.includes(want)) dkSlot = d.indexOf(want);
   openOverlay(`
     <div class="lo-pick deck-pick">
       <h2>Your deck</h2>
@@ -313,7 +315,7 @@ export function openDeck(back) {
         return `<button class="dk-t${d.includes(t) ? ' in' : ''}${owned ? '' : ' locked'}" data-t="${t}" style="--tc:${TURRETS[t].color}" ${owned ? '' : 'disabled'}>
           ${pic(turretPortrait(t, skinOf(t)))}<b>${TURRETS[t].name}</b><small>${owned ? (d.includes(t) ? 'IN DECK' : `${TURRETS[t].cost} gold`) : 'LOCKED'}</small></button>`;
       }).join('')}</div>
-      <div class="brief-actions"><button class="btn primary" id="dk-done">${back ? 'BACK TO BRIEFING' : 'DONE'}</button></div>
+      <div class="brief-actions"><button class="btn primary" id="dk-done">${back ? 'BACK' : 'DONE'}</button></div>
     </div>`, 'wide');
   document.querySelectorAll('#overlay-body .dk-big[data-slot]').forEach((b) => b.addEventListener('click', () => { dkSlot = +b.dataset.slot; openDeck(back); }));
   document.querySelectorAll('#overlay-body .dk-t:not(.locked)').forEach((b) => b.addEventListener('click', () => {
@@ -360,7 +362,7 @@ function renderArmory(c) {
   if (armoryTab === 'turrets') {
     const F = armFilter();
     const RANK = { common: 0, rare: 1, epic: 2, mythic: 3, legendary: 4 };
-    let ids = TURRET_ORDER.filter((id) => (F.rar === 'all' || (TURRETS[id].rarity || 'common') === F.rar) && (!F.owned || P.unlocked[id]));
+    let ids = TURRET_ORDER.filter((id) => F.rar === 'all' || (TURRETS[id].rarity || 'common') === F.rar);
     const by = {
       rarity: (a, b) => RANK[TURRETS[b].rarity || 'common'] - RANK[TURRETS[a].rarity || 'common'],
       level: (a, b) => (P.unlocked[b] ? tlevel(b) : 0) - (P.unlocked[a] ? tlevel(a) : 0),
@@ -368,31 +370,32 @@ function renderArmory(c) {
       name: (a, b) => TURRETS[a].name.localeCompare(TURRETS[b].name),
     }[F.sort];
     if (by) ids = [...ids].sort((a, b) => by(a, b) || TURRET_ORDER.indexOf(a) - TURRET_ORDER.indexOf(b));
-    const chip = (k, v, label, on) => `<button class="af-chip${on ? ' on' : ''}" data-af="${k}:${v}" ${v !== 'all' && k === 'rar' ? `style="--rc:${RARITY_COLORS[v]}"` : ''}>${label}</button>`;
-    const bar = `<div class="afbar">
-      <div class="af-row">${['all', 'common', 'rare', 'epic', 'mythic', 'legendary'].map((r) => chip('rar', r, r === 'all' ? 'ALL' : r.toUpperCase(), F.rar === r)).join('')}</div>
-      <div class="af-row"><span class="af-l">SORT</span>${[['order', 'DEFAULT'], ['rarity', 'RARITY'], ['level', 'LEVEL'], ['cost', 'COST'], ['name', 'A–Z']].map(([k, n]) => chip('sort', k, n, F.sort === k)).join('')}
-        ${chip('owned', F.owned ? '0' : '1', F.owned ? '✓ OWNED' : 'OWNED', F.owned)}<span class="af-n">${ids.length}/${TURRET_ORDER.length}</span></div></div>`;
-    body.innerHTML = `${deckHtml('a-deck')}${bar}<div class="tcards">${ids.map((id) => {
+    const inDeck = deckOf();
+    if (F.sort === 'order') ids = [...ids.filter((t) => inDeck.includes(t)), ...ids.filter((t) => P.unlocked[t] && !inDeck.includes(t)), ...ids.filter((t) => !P.unlocked[t])];
+    const sel = (k, label, list, cur) => `<label class="af-sel"><span>${label}</span><select data-afs="${k}" aria-label="${label}">${list.map(([v, n]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
+    const owned = TURRET_ORDER.filter((t) => P.unlocked[t]).length;
+    c.querySelector('.subtabs').insertAdjacentHTML('beforeend', `<span class="st-gap"></span>
+      <button class="af-deck" id="a-deck">DECK ${inDeck.length}/${DECK_SIZE}</button>
+      ${sel('rar', 'Rarity', [['all', 'All rarities'], ...['common', 'rare', 'epic', 'mythic', 'legendary'].map((x) => [x, x[0].toUpperCase() + x.slice(1)])], F.rar)}
+      ${sel('sort', 'Sort', [['order', 'My deck first'], ['rarity', 'By rarity'], ['level', 'By level'], ['cost', 'By cost'], ['name', 'A–Z']], F.sort)}`);
+    body.innerHTML = `<div class="tcards">${ids.map((id) => {
       const t = TURRETS[id];
       const owned = !!P.unlocked[id];
       const L = tlevel(id);
       const need = CARD_NEED[L - 1];
       const have = P.cards[id] || 0;
       return `<button class="tcard${owned ? '' : ' locked'}${canLevel(id) ? ' can' : ''}" data-t="${id}" style="--tc:${t.color};--rc:${RARITY_COLORS[t.rarity || 'common']}">
-        <span class="tc-rar">${(t.rarity || 'common').toUpperCase()}</span>
+        <span class="tc-rar">${(t.rarity || 'common').toUpperCase()}</span>${inDeck.includes(id) ? '<span class="tc-deck">DECK</span>' : ''}
         <div class="tc-pic">${pic(turretPortrait(id, skinOf(id)))}</div>
         <div class="tc-name">${t.name}</div>
         ${owned ? `<div class="tc-lvl">LV ${L}${powerDots(id)}</div>
           <div class="bar"><i style="width:${L >= MAX_TLEVEL ? 100 : Math.min(100, (have / need) * 100)}%"></i><span>${L >= MAX_TLEVEL ? 'MAX' : `${have}/${need}`}</span></div>`
         : `<div class="tc-lock">${uiIcon('lock')} ${coinIcon()}${unlockCost(id)} or a card</div>`}
       </button>`;
-    }).join('')}</div><p class="menu-note">Collect turret cards from chests, then level turrets up with coins: +7% damage and +1.5% range per level. Level ${POWER_UNLOCK.gadget} unlocks Tactics, ${POWER_UNLOCK.star} Traits, ${POWER_UNLOCK.gear1} and ${POWER_UNLOCK.gear2} Mod chips, ${POWER_UNLOCK.hyper} Overload.</p>`;
+    }).join('')}</div><p class="menu-note"><b>${owned}/${TURRET_ORDER.length} turrets owned.</b> Collect turret cards from chests, then level turrets up with coins: +7% damage and +1.5% range per level. Level ${POWER_UNLOCK.gadget} unlocks Tactics, ${POWER_UNLOCK.star} Traits, ${POWER_UNLOCK.gear1} and ${POWER_UNLOCK.gear2} Mod chips, ${POWER_UNLOCK.hyper} Overload.</p>`;
     body.querySelectorAll('.tcard').forEach((b) => b.addEventListener('click', () => { detailTab = 'info'; openTurretDetail(b.dataset.t, null); }));
-    body.querySelectorAll('[data-af]').forEach((b) => b.addEventListener('click', () => {
-      const [k, v] = b.dataset.af.split(':');
-      const f = armFilter();
-      if (k === 'owned') f.owned = v === '1'; else f[k] = v;
+    c.querySelectorAll('[data-afs]').forEach((b) => b.addEventListener('change', () => {
+      const f = { ...armFilter(), [b.dataset.afs]: b.value };
       try { localStorage.setItem('serpentline.armoryFilter', JSON.stringify(f)); } catch {}
       sfx('tap');
       renderMenu();
@@ -442,7 +445,7 @@ function renderArmory(c) {
 function armFilter() {
   let f = null;
   try { f = JSON.parse(localStorage.getItem('serpentline.armoryFilter') || 'null'); } catch {}
-  return { rar: 'all', sort: 'order', owned: false, ...(f || {}) };
+  return { rar: 'all', sort: 'order', ...(f || {}) };
 }
 
 function powerDots(id) {
@@ -485,9 +488,15 @@ const STAT_MAX = (() => {
     range: Math.max(...vals.map((t) => t.range)),
   };
 })();
-function statBar(label, val, max, text, color) {
+function statBar(label, val, max, text, color, next = '') {
   const w = Math.max(6, Math.min(100, (val / max) * 100));
-  return `<div class="bs-stat"><span>${label}</span><div class="bs-sbar"><i style="width:${w}%;background:${color}"></i></div><b>${text}</b></div>`;
+  return `<div class="bs-stat"><span>${label}</span><div class="bs-sbar"><i style="width:${w}%;background:${color}"></i></div><b>${text}${next ? `<em>→ ${next}</em>` : ''}</b></div>`;
+}
+/** Damage per second at the current level: on its own and with the player aiming. */
+function dpsOf(t, lb) {
+  const m = t.manual;
+  const beams = t.beams || 1;
+  return { auto: Math.round(((t.damage * (t.shots || 1) * beams) / t.interval + (t.burn || 0)) * lb.dmg), you: Math.round(((m.damage * (m.pellets || 1) * beams) / m.interval + (t.burn || 0)) * lb.dmg) };
 }
 function openTurretDetail(id, sheet = detailSheet) {
   detailSheet = sheet;
@@ -501,6 +510,9 @@ function openTurretDetail(id, sheet = detailSheet) {
   const deploy = t.kind === 'deploy';
   const dmg = Math.round(t.damage * lb.dmg);
   const rate = 1 / t.interval;
+  const grow = owned && L < MAX_TLEVEL;
+  const nDmg = grow ? Math.round(t.damage * (1 + 0.07 * L)) : 0, nRange = grow ? (t.range * (1 + 0.015 * L)).toFixed(1) : '';
+  const nextD = !grow ? '' : nDmg > dmg ? `${nDmg}` : '+7%';
   // ----- power tiles
   const eqG = ps.gadget != null && ps.gadgets[ps.gadget] ? tp.gadgets[ps.gadget] : null;
   const eqS = ps.star != null && ps.stars[ps.star] ? tp.stars[ps.star] : null;
@@ -520,22 +532,25 @@ function openTurretDetail(id, sheet = detailSheet) {
     ? (L < MAX_TLEVEL
       ? `<div class="bs-lv"><div class="bs-lvbadge"><small>LV</small><b>${L}</b></div>
           <div class="bs-lvmain"><div class="bs-cards"><i style="width:${Math.min(100, ((P.cards[id] || 0) / need) * 100)}%"></i><span>${P.cards[id] || 0} / ${need} cards</span></div>
-          <button class="btn bs-up ${canLevel(id) ? 'primary' : ''}" id="d-level" ${canLevel(id) ? '' : 'disabled'}>LEVEL UP · ${coinIcon()}${coins}</button></div></div>`
+          <button class="btn bs-up ${canLevel(id) ? 'primary' : 'soft'}" id="d-level">LEVEL UP · ${coinIcon()}${coins}</button></div></div>`
       : `<div class="bs-lv"><div class="bs-lvbadge max"><small>LV</small><b>${L}</b></div><div class="bs-lvmain"><b class="bs-max">MAX LEVEL</b></div></div>`)
     : `<div class="bs-lv"><div class="bs-lvbadge lock">${uiIcon('lock')}</div><div class="bs-lvmain">
-        <button class="btn bs-up ${P.coins >= unlockCost(id) ? 'primary' : ''}" id="d-unlock" ${P.coins >= unlockCost(id) ? '' : 'disabled'}>UNLOCK · ${coinIcon()}${unlockCost(id)}</button>
+        <button class="btn bs-up ${P.coins >= unlockCost(id) ? 'primary' : 'soft'}" id="d-unlock">UNLOCK · ${coinIcon()}${unlockCost(id)}</button>
         <small class="menu-note">…or find its card in a chest</small></div></div>`;
   const stats = deploy
-    ? statBar('UNIT POWER', dmg, 60, `${dmg}`, '#ff9a3a') + statBar('SQUAD EVERY', 1 / t.interval, 1 / 8, `${t.interval} s`, '#5fd8ff') + statBar('RANGE', t.range, STAT_MAX.range, `${t.range} m`, '#8fe04a')
-    : statBar('DAMAGE', t.damage * (t.shots || 1) * lb.dmg, STAT_MAX.dmg, `${dmg}${t.shots > 1 ? ` ×${t.shots}` : ''}`, '#ff9a3a')
+    ? statBar('UNIT POWER', dmg, 60, `${dmg}`, '#ff9a3a', nextD) + statBar('SQUAD EVERY', 1 / t.interval, 1 / 8, `${t.interval} s`, '#5fd8ff') + statBar('RANGE', t.range, STAT_MAX.range, `${t.range} m`, '#8fe04a')
+    : statBar('DAMAGE', t.damage * (t.shots || 1) * lb.dmg, STAT_MAX.dmg, `${dmg}${t.shots > 1 ? ` ×${t.shots}` : ''}`, '#ff9a3a', nextD)
       + statBar('FIRE RATE', rate, STAT_MAX.rate, `${rate >= 2 ? rate.toFixed(0) : rate.toFixed(1)}/s`, '#5fd8ff')
-      + statBar('RANGE', t.range * lb.range, STAT_MAX.range, `${(t.range * lb.range).toFixed(0)} m`, '#8fe04a');
-  const chips = `${deploy ? '<span>ARMY</span>' : t.groundOnly ? '<span class="neg">GROUND ONLY</span>' : '<span class="pos">HITS AIR</span>'}${t.scope ? '<span>SCOPE</span>' : ''}<span>${coinIcon()}${t.cost} to build</span>`;
+      + statBar('RANGE', t.range * lb.range, STAT_MAX.range, `${(t.range * lb.range).toFixed(1)} m`, '#8fe04a', nRange);
+  const dps = deploy ? null : dpsOf(t, lb);
+  const deckHas = deckOf().includes(id);
+  const chips = `${deploy ? '<span>ARMY</span>' : t.groundOnly ? '<span class="neg">GROUND ONLY</span>' : '<span class="pos">HITS AIR</span>'}${t.scope ? '<span>SCOPE</span>' : ''}<span>${t.cost} gold to build</span>${dps ? `<span class="dps">${dps.auto} dmg/s alone · <b>${dps.you} when you aim</b></span>` : ''}`;
 
   const html = `<div class="bs" style="--tc:${t.color}">
     <div class="bs-left">
       <div class="bs-name"><span class="bs-rar" style="--rc:${RARITY_COLORS[t.rarity || 'common']}">${(t.rarity || 'common').toUpperCase()}</span><small>${deploy ? 'ARMY TOWER' : `${t.kind.toUpperCase()} TURRET`}${owned ? ` · LEVEL ${L}` : ' · LOCKED'}</small><h2>${t.name}</h2></div>
       <canvas class="bs-3d" id="bs-3d" aria-label="${t.name} — drag to turn"></canvas>
+      <button class="bs-nav prev" id="bs-prev" aria-label="Previous turret">‹</button><button class="bs-nav next" id="bs-next" aria-label="Next turret">›</button>
       ${levelBlock}
     </div>
     <div class="bs-right">
@@ -545,6 +560,7 @@ function openTurretDetail(id, sheet = detailSheet) {
       <h4 class="bs-h">BUILD</h4>
       <div class="bs-tiles">${tiles}</div>
       <div class="bs-more">
+        ${owned ? `<button class="btn" id="d-deck">${deckHas ? '✓ IN DECK' : 'ADD TO DECK'}</button>` : ''}
         <button class="btn" data-sheet="tree">UPGRADE TREE</button>
         <button class="btn" data-sheet="skins">SKINS</button>
         <button class="btn ghost" data-sheet="how">HOW TO PLAY</button>
@@ -573,14 +589,22 @@ function openTurretDetail(id, sheet = detailSheet) {
     };
     draw();
   }
+  const step = (d) => { const n = TURRET_ORDER.length; sfx('tap'); openTurretDetail(TURRET_ORDER[(TURRET_ORDER.indexOf(id) + d + n) % n], null); };
+  $('bs-prev').addEventListener('click', () => step(-1));
+  $('bs-next').addEventListener('click', () => step(1));
+  $('d-deck')?.addEventListener('click', () => { stopShowcase(); openDeck(() => openTurretDetail(id, null), id); });
   $('d-level')?.addEventListener('click', () => {
-    if (!levelUp(id)) return;
+    if (!levelUp(id)) {
+      const miss = need - (P.cards[id] || 0);
+      toast(miss > 0 ? `${miss} more cards needed · ${t.name}` : `${coins - P.coins} more coins needed`);
+      return;
+    }
     sfx('levelup');
     view.bump();
     toast(`${t.name} → LEVEL ${tlevel(id)}`);
     setTimeout(() => { openTurretDetail(id); renderMenu(); }, 850);
   });
-  $('d-unlock')?.addEventListener('click', () => { if (unlockTurret(id)) { P.tlevel[id] = 1; save(); sfx('reward'); view.bump(); setTimeout(() => { openTurretDetail(id); renderMenu(); }, 850); } });
+  $('d-unlock')?.addEventListener('click', () => { if (unlockTurret(id)) { P.tlevel[id] = 1; save(); sfx('reward'); view.bump(); setTimeout(() => { openTurretDetail(id); renderMenu(); }, 850); } else toast(`${unlockCost(id) - P.coins} more coins needed`); });
   root.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => {
     const [kind, i] = b.dataset.buy.split(':');
     const ok = kind === 'gadget' ? buyGadget(id, +i) : kind === 'star' ? buyStar(id, +i) : buyHyper(id);
@@ -602,15 +626,7 @@ function openTurretDetail(id, sheet = detailSheet) {
   }));
   root.querySelectorAll('.skin').forEach((b) => b.addEventListener('click', () => {
     const sk = b.dataset.sk;
-    if (!P.skins[sk]) {
-      if (!SKINS[sk].price) { toast('Earn this skin on the Trophy Road or in the Battle Pass'); return; }
-      if (!buySkin(sk)) { toast('Not enough gems'); return; }
-      toast(`${SKINS[sk].name} unlocked!`);
-    }
-    selectSkin(id, sk);
-    sfx('reward');
-    openTurretDetail(id);
-    renderMenu();
+    if (P.skins[sk]) { selectSkin(id, sk); sfx('reward'); openTurretDetail(id); renderMenu(); } else openSkin(sk, id, () => openTurretDetail(id, 'skins'));
   }));
 }
 
@@ -662,7 +678,7 @@ function sheetHtml(id, sheet, { owned, L, ps, tp, lb }) {
       </div></div>`;
   }
   if (sheet === 'tree') return `<div id="bs-tree" class="bs-tree" style="--tp:url('${turretPortrait(id, skinOf(id))}')"></div>`;
-  if (sheet === 'skins') return `<div class="skins">${SKIN_ORDER.map((sk) => {
+  if (sheet === 'skins') return `<div class="skins">${SKIN_ORDER.filter((k) => !skinHidden(k)).map((sk) => {
       const s = SKINS[sk];
       const have = !!P.skins[sk];
       const sel = skinOf(id) === sk;
@@ -673,7 +689,7 @@ function sheetHtml(id, sheet, { owned, L, ps, tp, lb }) {
     }).join('')}</div>`;
   // how to play: live demo + three steps + auto vs you
   const auto = t.kind === 'deploy' ? null : { dmg: Math.round(t.damage * lb.dmg * (t.shots || 1)), rate: 1 / t.interval };
-  const you = t.kind === 'deploy' ? null : { dmg: Math.round(t.manual.damage * lb.dmg), rate: 1 / t.manual.interval };
+  const you = t.kind === 'deploy' ? null : { dmg: Math.round(t.manual.damage * (t.manual.pellets || 1) * lb.dmg), rate: 1 / t.manual.interval };
   const dps = (o) => o.dmg * o.rate;
   return `<div class="howto">
     <div class="ht-demo"><canvas id="bs-demo" aria-label="${t.name} in action"></canvas><span class="ht-live">● LIVE</span></div>
@@ -686,104 +702,248 @@ function sheetHtml(id, sheet, { owned, L, ps, tp, lb }) {
   </div>`;
 }
 
+/* --------------------------------------------------- purchase + info sheets */
+const pct1 = (x) => `${x * 100 >= 1 ? Math.round(x * 100) : (x * 100).toFixed(1)}%`;
+const missing = (cost) => (cost.gems ? cost.gems - P.gems : cost.coins - P.coins);
+/** Price button: always tappable; a price you cannot pay yet is dimmed, not dead. */
+const priceBtn = (cost, attrs, was) => `<button class="btn price ${canPay(cost) ? 'primary' : 'soft'}" ${attrs}>${was ? `<s>${was}</s>` : ''}${costHtml(cost)}</button>`;
+
+/** Nothing is bought by a single stray tap: this sheet shows what you get and asks once. */
+function openBuy({ title, art, rc = '#ffc62e', body = '', cost, onBuy, back }) {
+  const ok = canPay(cost), m = missing(cost);
+  openOverlay(`<div class="buy" style="--rc:${rc}">
+    <div class="buy-art">${art}</div>
+    <div class="buy-main"><h2>${esc(title)}</h2>${body}
+      ${ok ? `<button class="btn primary big" id="buy-ok">BUY · ${costHtml(cost)}</button>`
+    : `<div class="buy-miss">${m} more ${cost.gems ? 'gems' : 'coins'} needed</div>
+       <small class="menu-note">${cost.gems ? 'Gems come from the daily calendar, quests, weekly missions, the Pass and the Trophy Road.' : 'Coins come from every battle, chests, quests and the Pass.'}</small>`}
+      <small class="buy-have">You have ${cost.gems ? `${gemIcon()}${P.gems}` : `${coinIcon()}${P.coins}`}</small></div></div>`, 'mid');
+  $('buy-ok')?.addEventListener('click', () => { closeOverlay(); if (onBuy()) sfx('reward'); renderMenu(); back?.(); });
+}
+/** What can drop from a chest, with the exact chances. */
+function chestInfo(kind) {
+  const c = CHESTS[kind], d = TURRET_DROP[kind];
+  return `<ul class="odds">
+    <li>${coinIcon()}<b>${c.coins[0]}–${c.coins[1]}</b> coins</li>
+    <li>${uiIcon('wave')}<b>${c.cards}</b> turret cards for ${c.kinds} turrets</li>
+    <li>${abilityIcon('strike')}<b>${c.charges[0]}–${c.charges[1]}</b> ability charges</li>
+    ${c.gems[0] ? `<li>${gemIcon()}<b>${pct1(c.gems[0])}</b> chance of ${c.gems[1]}–${c.gems[2]} gems</li>` : ''}
+    ${c.skin ? `<li><b>${pct1(c.skin)}</b> chance of a skin</li>` : ''}</ul>
+    <div class="odds-t"><small>CHANCE OF A NEW TURRET</small>${Object.entries(d).map(([r, x]) => `<span style="--rc:${RARITY_COLORS[r]}">${r}<b>${pct1(x)}</b></span>`).join('')}</div>`;
+}
+/** Tapping a reward you cannot claim yet tells what it is. */
+function openRewardInfo(rw, note) {
+  if (rw.skin) { openSkin(rw.skin, null, null, note); return; }
+  const t = rewardTile(rw);
+  const ab = rw.abilities && Object.keys(rw.abilities)[0];
+  openOverlay(`<div class="buy" style="--rc:${t.rc}"><div class="buy-art">${t.art}</div><div class="buy-main"><h2>${rw.chest ? t.amt : ab ? `${t.lbl} ${t.amt}` : `${t.amt} ${t.lbl}`}</h2>
+    ${rw.chest ? chestInfo(rw.chest) : `<p>${ab ? ABILITIES[ab].desc : rw.gems ? 'Gems buy chests, skins and the Premium Pass.' : 'Coins level turrets up and unlock new ones.'}</p>`}
+    <small class="menu-note">${note}</small></div></div>`, 'mid');
+}
+
+/** Skin preview: a live 3D turret, tried on any turret you own, then buy or equip. */
+function openSkin(sk, type, back, note = '') {
+  const s = SKINS[sk], have = !!P.skins[sk];
+  const list = TURRET_ORDER.filter((t) => P.unlocked[t]);
+  const t = type && P.unlocked[type] ? type : deckOf()[0];
+  const cost = { gems: s.price };
+  const deal = dailyDeals().find((d) => d.skin === sk && !dealDone(d));
+  const price = deal ? deal.cost : cost;
+  const on = skinOf(t) === sk;
+  const fx = s.fx ? `<span class="sk-fx big"><i style="background:${s.fx.tracer}"></i><i style="background:${s.fx.trail}"></i><i style="background:${s.fx.spark}"></i> own shot colours</span>` : '<span class="sk-fx big">paint only</span>';
+  openOverlay(`<div class="bs skv" style="--tc:${RARITY_COLORS[s.rarity]}">
+    <div class="bs-left"><div class="bs-name"><span class="bs-rar" style="--rc:${RARITY_COLORS[s.rarity]}">${s.rarity.toUpperCase()}</span><small>SKIN</small><h2>${s.name}</h2></div>
+      <canvas class="bs-3d" id="sk-3d" aria-label="${s.name} — drag to turn"></canvas></div>
+    <div class="bs-right"><p class="bs-desc">${s.desc}</p>${fx}
+      <h4 class="bs-h">TRY IT ON</h4>
+      <div class="skv-list">${list.map((x) => `<button class="skv-t${x === t ? ' on' : ''}" data-try="${x}" aria-label="${TURRETS[x].name}">${pic(turretPortrait(x, skinOf(x)))}</button>`).join('')}</div>
+      <div class="skv-act">${have
+    ? `<button class="btn ${on ? 'soft' : 'primary'}" id="sk-eq">${on ? '✓ EQUIPPED' : 'EQUIP'}</button><button class="btn" id="sk-all">USE ON ALL TURRETS</button>`
+    : seasonOnly(sk) ? '<button class="btn primary big" id="sk-pass">GET IT IN THE PASS</button>' : `<button class="btn big ${canPay(price) ? 'primary' : 'soft'}" id="sk-buy">BUY · ${deal ? `<s>${s.price}</s>` : ''}${costHtml(price)}</button>`}</div>
+      ${seasonOnly(sk) && !have ? `<small class="menu-note">Premium reward of tier 30 in season ${s.season}. It comes to the shop after the season.</small>` : ''}
+      ${note && !have ? `<small class="menu-note">${note}</small>` : ''}</div></div>`, 'full');
+  showcase($('sk-3d'), t, sk);
+  if (back) { const x = $('overlay-body').querySelector('.ov-x'); x.addEventListener('click', () => back()); }
+  $('overlay-body').querySelectorAll('[data-try]').forEach((b) => b.addEventListener('click', () => { sfx('tap'); openSkin(sk, b.dataset.try, back, note); }));
+  const strip = $('overlay-body').querySelector('.skv-list'), cur = strip.querySelector('.on');
+  if (cur) strip.scrollLeft = cur.offsetLeft - strip.clientWidth / 2;
+  $('sk-pass')?.addEventListener('click', () => { closeOverlay(); tab = 'pass'; renderMenu(); if (!P.pass.premium) openPremium(); });
+  $('sk-eq')?.addEventListener('click', () => { if (on) return; selectSkin(t, sk); sfx('reward'); toast(`${s.name} equipped on ${TURRETS[t].name}`); openSkin(sk, t, back, note); renderMenu(); });
+  $('sk-all')?.addEventListener('click', () => { for (const x of TURRET_ORDER) selectSkin(x, sk); sfx('reward'); toast(`${s.name} equipped on every turret`); openSkin(sk, t, back, note); renderMenu(); });
+  $('sk-buy')?.addEventListener('click', () => {
+    if (!canPay(price)) { toast(`${missing(price)} more gems needed`); return; }
+    if (deal ? !buyDeal(dailyDeals().indexOf(deal)) : !buySkin(sk)) return;
+    sfx('levelup');
+    toast(`${s.name} unlocked!`);
+    openSkin(sk, t, back, note);
+    renderMenu();
+  });
+}
+
+/** After "claim all": one tidy list, and the chests open one by one. */
+function showClaimed(sum) {
+  if (!sum.n) return;
+  const chips = rewardHtml({ coins: sum.coins, gems: sum.gems, abilities: sum.abilities, cards: sum.cards, abCards: sum.abCards }) + sum.skins.map((k) => rewardHtml({ skin: k })).join('');
+  const n = sum.chests.length;
+  sfx('levelup');
+  openOverlay(`<div class="got"><div class="kicker">${sum.n} REWARDS CLAIMED</div><div class="got-list">${chips}</div>
+    ${n ? `<div class="got-chests">${sum.chests.map((k) => chestIcon(k, CHESTS[k].color)).join('')}</div>` : ''}
+    <button class="btn primary big" id="got-ok">${n ? `OPEN ${n} CHEST${n > 1 ? 'S' : ''}` : 'GREAT'}</button></div>`, 'mid');
+  $('got-ok').addEventListener('click', () => { closeOverlay(); if (n) openPending(); });
+}
+/** Hand out one reward: chests open right away, everything else is a short message. */
+function present(rw) {
+  if (!rw) return;
+  if (rw.chest) {
+    P.pendingChests.pop();
+    save();
+    if (rw.gems) toastReward({ gems: rw.gems });
+    openChest(rw.chest);
+  } else { sfx('reward'); toastReward(rw); }
+  renderMenu();
+}
+
 /* -------------------------------------------------------------------- shop */
+const untilMidnight = () => { const ms = 86400000 - (Date.now() % 86400000); return `${Math.floor(ms / 3600000)} h ${Math.floor((ms % 3600000) / 60000)} min`; };
+function shopToday() {
+  const g = giftDay();
+  return `
+    <div class="cal">${GIFTS.map((rw, i) => {
+    const t = rewardTile(rw), done = i < g && !(g === 0) , now = i === g && !P.daily.gift;
+    const next = i === g && P.daily.gift;
+    return `<button class="cal-d${done ? ' done' : ''}${now ? ' now' : ''}${next ? ' next' : ''}" ${now ? 'id="s-gift"' : `data-cal="${i}"`} style="--rc:${t.rc}"><small>DAY ${i + 1}</small><div>${t.art}</div><b>${now ? 'CLAIM' : next ? 'TOMORROW' : rw.chest ? t.amt : `${rw.abilities ? '' : '+'}${t.amt}`}</b>${done ? '<i>✓</i>' : ''}</button>`;
+  }).join('')}</div>
+    <h3>Daily deals <small>new in ${untilMidnight()}</small></h3>
+    <div class="deals5">${dailyDeals().map((d, i) => {
+    const done = dealDone(d), rw = d.reward, card = rw.cards && Object.entries(rw.cards)[0], ab = rw.abilities && Object.entries(rw.abilities)[0];
+    const art = rw.skin ? pic(turretPortrait(deckOf()[0], rw.skin)) : card ? pic(turretPortrait(card[0], skinOf(card[0]))) : ab ? abilityIcon(ab[0]) : chestIcon(rw.chest, CHESTS[rw.chest].color);
+    const rc = rw.skin ? RARITY_COLORS[SKINS[rw.skin].rarity] : d.unlock ? RARITY_COLORS[TURRETS[d.unlock].rarity || 'common'] : card ? TURRETS[card[0]].color : ab ? ABILITIES[ab[0]].color : CHESTS[rw.chest].color;
+    const tag = d.was ? '−30%' : d.unlock ? 'NEW TURRET' : '';
+    return `<div class="dl${done ? ' done' : ''}" style="--rc:${rc}" data-deal="${i}">${tag && !done ? `<span class="dl-tag">${tag}</span>` : ''}<div class="dl-art">${art}</div><b>${esc(d.title)}</b>
+      ${done ? '<span class="dl-sold">✓ BOUGHT</span>' : priceBtn(d.cost, '', d.was)}</div>`;
+  }).join('')}</div>
+    ${P.pass.premium ? '' : `<button class="promo" id="s-pass"><span class="promo-art">${pic(turretPortrait('cannon', PASS.map((p) => p.prem.skin).filter(Boolean).pop()))}</span><span><small>SEASON ${SEASON.n} · ${seasonDaysLeft()} DAYS LEFT</small><b>${SEASON.name} Premium Pass</b></span><em>SEE REWARDS ›</em></button>`}`;
+}
+const shopChests = () => `<h3>Chests <small>tap a chest to see the exact chances</small></h3>
+  <div class="deals3">${SHOP_CHESTS.map((x, i) => { const c = CHESTS[x.chest]; return `<div class="dl wide" style="--rc:${c.color}" data-chest="${i}"><div class="dl-art">${chestIcon(x.chest, c.color)}</div><b>${c.name}</b><small>${c.cards} cards · ${c.coins[0]}+ coins</small>${priceBtn(x.cost, '')}</div>`; }).join('')}</div>
+  <h3>Coins</h3>
+  <div class="deals3">${SHOP_COINS.map((x, i) => `<div class="dl wide" style="--rc:#ffc62e" data-coins="${i}"><div class="dl-art">${coinIcon()}</div><b>${x.coins} coins</b>${priceBtn(x.cost, '')}</div>`).join('')}</div>`;
+function shopTurrets() {
+  const RANK = ['common', 'rare', 'epic', 'mythic', 'legendary'];
+  const list = TURRET_ORDER.filter((t) => !P.unlocked[t]).sort((a, b) => unlockCost(a) - unlockCost(b) || RANK.indexOf(TURRETS[a].rarity) - RANK.indexOf(TURRETS[b].rarity));
+  if (!list.length) return '<div class="empty-note">You own every turret. Level them up in the Armory!</div>';
+  return `<h3>New turrets <small>tap one to see it in action before you buy</small></h3><div class="deals5">${list.map((t) => `<div class="dl" style="--rc:${RARITY_COLORS[TURRETS[t].rarity || 'common']}" data-tur="${t}">
+    <span class="dl-tag rr">${(TURRETS[t].rarity || 'common').toUpperCase()}</span><div class="dl-art">${pic(turretPortrait(t))}</div><b>${TURRETS[t].name}</b>${priceBtn({ coins: unlockCost(t) }, '')}</div>`).join('')}</div>`;
+}
+function shopSkins() {
+  const R = { legendary: 0, epic: 1, rare: 2, common: 3 };
+  const list = SKIN_ORDER.filter((x) => x !== 'factory' && !skinHidden(x)).sort((a, b) => (!!P.skins[a] - !!P.skins[b]) || R[SKINS[a].rarity] - R[SKINS[b].rarity]);
+  const face = deckOf()[0];
+  return `<h3>Skins <small>${list.filter((x) => P.skins[x]).length}/${list.length} owned · every skin fits every turret</small></h3><div class="deals5">${list.map((k) => {
+    const x = SKINS[k];
+    return `<div class="dl" style="--rc:${RARITY_COLORS[x.rarity]}" data-skin="${k}"><span class="dl-tag rr">${x.rarity.toUpperCase()}</span><div class="dl-art">${pic(turretPortrait(face, k))}</div><b>${x.name}</b>
+      ${P.skins[k] ? '<span class="dl-sold">✓ OWNED</span>' : seasonOnly(k) ? '<span class="dl-pass">SEASON PASS</span>' : priceBtn({ gems: x.price }, '')}</div>`;
+  }).join('')}</div>`;
+}
 function renderShop(c) {
-  const deals = dailyDeals();
-  c.innerHTML = `
-    <div class="shop">
-      <div class="card-panel gift">
-        <div><h3>Free daily gift</h3><small>Coins + an ability charge</small></div>
-        <button class="btn ${P.daily.gift ? '' : 'primary'}" id="s-gift" ${P.daily.gift ? 'disabled' : ''}>${P.daily.gift ? 'CLAIMED' : 'FREE'}</button>
-      </div>
-      <h3>Daily deals <small>new every day</small></h3>
-      <div class="deals">${deals.map((d, i) => {
-        const done = P.daily.bought.includes(d.id) || (d.skin && P.skins[d.skin]);
-        const card = d.reward.cards && Object.entries(d.reward.cards)[0];
-        const art = d.reward.skin ? pic(turretPortrait('cannon', d.reward.skin))
-          : card ? `${pic(turretPortrait(card[0], skinOf(card[0])))}<em>×${card[1]}</em>`
-          : d.reward.abilities ? `${abilityIcon(Object.keys(d.reward.abilities)[0])}<em>×${Object.values(d.reward.abilities)[0]}</em>`
-          : rewardHtml(d.reward);
-        const rc = d.reward.skin ? RARITY_COLORS[SKINS[d.reward.skin].rarity] : card ? TURRETS[card[0]].color : d.reward.abilities ? ABILITIES[Object.keys(d.reward.abilities)[0]].color : '#9aa6b2';
-        return `<div class="deal deal-big${done ? ' done' : ''}" style="--rc:${rc}"><div class="deal-art big">${art}</div><b>${esc(d.title)}</b>
-          <button class="btn ${!done && canPay(d.cost) ? 'primary' : ''}" data-deal="${i}" ${done || !canPay(d.cost) ? 'disabled' : ''}>${done ? 'SOLD' : costHtml(d.cost)}</button></div>`;
-      }).join('')}</div>
-      <h3>Chests</h3>
-      <div class="deals">${SHOP_CHESTS.map((s, i) => `<div class="deal"><div class="deal-art big">${chestIcon(s.chest, CHESTS[s.chest].color)}</div><b>${CHESTS[s.chest].name}</b>
-        <small>${CHESTS[s.chest].cards} cards · ${CHESTS[s.chest].coins[0]}+ coins</small>
-        <button class="btn ${canPay(s.cost) ? 'primary' : ''}" data-chest="${i}" ${canPay(s.cost) ? '' : 'disabled'}>${costHtml(s.cost)}</button></div>`).join('')}</div>
-      <h3>Coins</h3>
-      <div class="deals">${SHOP_COINS.map((s, i) => `<div class="deal"><div class="deal-art big">${coinIcon()}</div><b>${s.coins} coins</b>
-        <button class="btn ${canPay(s.cost) ? 'primary' : ''}" data-coins="${i}" ${canPay(s.cost) ? '' : 'disabled'}>${costHtml(s.cost)}</button></div>`).join('')}</div>
-      <h3>Skins <small>apply to any turret in the Armory</small></h3>
-      <div class="deals">${SKIN_ORDER.filter((s) => s !== 'factory').map((sk) => {
-        const s = SKINS[sk];
-        const have = !!P.skins[sk];
-        return `<div class="deal skin-deal" style="--rc:${RARITY_COLORS[s.rarity]}"><div class="deal-art big">${pic(turretPortrait('cannon', sk))}</div><b>${s.name}</b><small class="rar">${s.rarity.toUpperCase()}</small>
-          <button class="btn ${!have && P.gems >= s.price ? 'primary' : ''}" data-skin="${sk}" ${have || P.gems < s.price ? 'disabled' : ''}>${have ? 'OWNED' : `${gemIcon()}${s.price}`}</button></div>`;
-      }).join('')}</div>
-      <p class="menu-note">Everything is earned by playing. Gems come from the Trophy Road, the Battle Pass, chests and quests; no real money involved.</p>
-    </div>`;
-  $('s-gift').addEventListener('click', () => { const rw = claimGift(); if (rw) { toastReward(rw); renderMenu(); } });
-  c.querySelectorAll('[data-deal]').forEach((b) => b.addEventListener('click', () => { const rw = buyDeal(+b.dataset.deal); if (rw) { toastReward(rw); renderMenu(); } }));
-  c.querySelectorAll('[data-chest]').forEach((b) => b.addEventListener('click', () => {
-    const s = SHOP_CHESTS[+b.dataset.chest];
-    if (pay(s.cost)) { save(); openChest(s.chest); }
-  }));
-  c.querySelectorAll('[data-coins]').forEach((b) => b.addEventListener('click', () => {
-    const s = SHOP_COINS[+b.dataset.coins];
-    if (pay(s.cost)) { grant({ coins: s.coins }); toast(`+${s.coins} coins`); renderMenu(); }
-  }));
-  c.querySelectorAll('[data-skin]').forEach((b) => b.addEventListener('click', () => { if (buySkin(b.dataset.skin)) { toast(`${SKINS[b.dataset.skin].name} unlocked! Equip it in the Armory.`); renderMenu(); } }));
+  const tabs = [['today', 'TODAY'], ['chests', 'CHESTS & COINS'], ['turrets', 'TURRETS'], ['skins', 'SKINS']];
+  const body = { today: shopToday, chests: shopChests, turrets: shopTurrets, skins: shopSkins }[shopTab]();
+  c.innerHTML = `<div class="subtabs">${tabs.map(([k, n]) => `<button class="${shopTab === k ? 'active' : ''}" data-st="${k}">${esc(n)}${k === 'today' && !P.daily.gift ? '<i class="dot"></i>' : ''}</button>`).join('')}</div>
+    <div class="shop2">${body}<p class="menu-note">Everything is earned by playing. No real money involved.</p></div>`;
+  const on = (sel, fn) => c.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => fn(b)));
+  on('[data-st]', (b) => { shopTab = b.dataset.st; sfx('tap'); renderMenu(); c.scrollTop = 0; });
+  $('s-gift')?.addEventListener('click', () => present(claimGift()));
+  on('[data-cal]', (b) => { const i = +b.dataset.cal; openRewardInfo(GIFTS[i], i < giftDay() ? 'Already claimed this week.' : 'One gift a day. A missed day only waits for you.'); });
+  $('s-pass')?.addEventListener('click', openPremium);
+  on('[data-deal]', (b) => {
+    const i = +b.dataset.deal, d = dailyDeals()[i], rw = d.reward;
+    if (rw.skin) { openSkin(rw.skin); return; }
+    if (dealDone(d)) return;
+    if (d.unlock) sfx('tap');
+    const card = rw.cards && Object.entries(rw.cards)[0], ab = rw.abilities && Object.keys(rw.abilities)[0];
+    const text = d.unlock ? `<p>${TURRETS[d.unlock].desc}</p><small class="menu-note">Unlocks the turret and adds 2 cards towards level 2.</small>`
+      : card ? `<p>Level ${tlevel(card[0])} now, ${P.cards[card[0]] || 0} of ${CARD_NEED[tlevel(card[0]) - 1]} cards for the next level.</p>`
+        : ab ? `<p>${ABILITIES[ab].desc}</p>` : chestInfo(rw.chest);
+    openBuy({ title: d.title, art: b.querySelector('.dl-art').innerHTML, rc: b.style.getPropertyValue('--rc'), body: text, cost: d.cost, onBuy: () => { const got = buyDeal(i); if (got) present(got); return got; } });
+  });
+  on('[data-chest]', (b) => {
+    const x = SHOP_CHESTS[+b.dataset.chest];
+    openBuy({ title: CHESTS[x.chest].name, art: chestIcon(x.chest, CHESTS[x.chest].color), rc: CHESTS[x.chest].color, body: chestInfo(x.chest), cost: x.cost, onBuy: () => { if (!pay(x.cost)) return false; save(); openChest(x.chest); return true; } });
+  });
+  on('[data-coins]', (b) => {
+    const x = SHOP_COINS[+b.dataset.coins];
+    openBuy({ title: `${x.coins} coins`, art: coinIcon(), body: '<p>Coins level turrets up and unlock new ones.</p>', cost: x.cost, onBuy: () => { if (!pay(x.cost)) return false; toastReward(grant({ coins: x.coins })); return true; } });
+  });
+  on('[data-tur]', (b) => openTurretDetail(b.dataset.tur, null));
+  on('[data-skin]', (b) => openSkin(b.dataset.skin));
 }
 
 /* -------------------------------------------------------------------- pass */
+function openPremium() {
+  const sum = passPremiumTotal(), cost = { gems: PASS_PRICE }, t = passTier();
+  const skins = PASS.map((p, i) => [p.prem.skin, i + 1]).filter(([k]) => k);
+  const now = P.pass.premium ? 0 : t;
+  const body = `<div class="prem-skins">${skins.map(([k, i]) => `<button data-ps="${k}" style="--rc:${RARITY_COLORS[SKINS[k].rarity]}">${pic(turretPortrait('cannon', k))}<b>${SKINS[k].name}</b><small>TIER ${i}</small></button>`).join('')}</div>
+    <div class="got-list">${rewardHtml({ coins: sum.coins, gems: sum.gems })}<span class="rchip chest">${chestIcon('gold', CHESTS.gold.color)}×${sum.chests.length}</span><span class="rchip">${abilityIcon('nuke')}×${Object.values(sum.abilities).reduce((a, b) => a + b, 0)}</span></div>
+    <p>A second reward on every tier, and Gold instead of Iron bonus chests.${now ? ` You are on tier ${now}: <b>${now} rewards at once</b>.` : ''}</p>`;
+  openBuy({ title: `${SEASON.name} Premium Pass`, art: pic(turretPortrait('cannon', skins[skins.length - 1][0])), rc: '#ffb52e', body, cost, onBuy: () => { if (!buyPremium()) return false; toast('Premium pass unlocked!'); tab = 'pass'; return true; } });
+  $('overlay-body').querySelectorAll('[data-ps]').forEach((b) => b.addEventListener('click', () => openSkin(b.dataset.ps, null, openPremium, 'Also a reward of this Premium Pass.')));
+}
+const missionRow = (q, i) => `<div class="mis${q.claimed ? ' done' : ''}"><div class="q-text">${questText(q)}</div><div class="bar"><i style="width:${Math.min(100, (q.prog / q.goal) * 100)}%"></i></div>
+  <div class="mis-b"><small>${Math.min(q.prog, q.goal)}/${q.goal} · +${q.xp} XP · ${gemIcon()}${q.gems}</small>${q.claimed ? '<span class="ok">✓</span>' : q.prog >= q.goal ? `<button class="btn primary sm" data-wk="${i}">CLAIM</button>` : ''}</div></div>`;
 function renderPass(c) {
-  const tier = passTier();
+  const tier = passTier(), max = tier >= PASS.length, bonus = passBonus();
   const into = P.pass.xp - tier * PASS_TIER_XP;
-  const nextSkin = PASS.findIndex((p, i) => i >= tier && p.prem.skin);
+  const n = passClaimable();
   c.innerHTML = `
     <div class="pass2">
       <div class="pass-hero">
         <div class="ph-badge"><small>TIER</small><b>${tier}</b></div>
         <div class="ph-main">
-          <div class="kicker">SEASON ${SEASON.n} · BATTLE PASS · ENDS IN ${seasonDaysLeft()} DAYS</div>
+          <div class="kicker">SEASON ${SEASON.n} · ${seasonDaysLeft()} DAYS LEFT</div>
           <h2>${SEASON.name}</h2>
-          <div class="bar big"><i style="width:${tier >= PASS.length ? 100 : (into / PASS_TIER_XP) * 100}%"></i><span>${tier >= PASS.length ? 'MAX' : `${into}/${PASS_TIER_XP} XP to tier ${tier + 1}`}</span></div>
-          <small>Pass XP from every match and daily quest.</small>
+          <div class="bar big"><i style="width:${max ? (bonus.into / PASS_BONUS_XP) * 100 : (into / PASS_TIER_XP) * 100}%"></i><span>${max ? `${bonus.into}/${PASS_BONUS_XP} XP to a bonus chest` : `${into}/${PASS_TIER_XP} XP to tier ${tier + 1}`}</span></div>
         </div>
-        ${nextSkin >= 0 ? `<div class="ph-skin" style="--rc:${RARITY_COLORS[SKINS[PASS[nextSkin].prem.skin].rarity]}">${pic(turretPortrait('cannon', PASS[nextSkin].prem.skin))}<small>${SKINS[PASS[nextSkin].prem.skin].name} · tier ${nextSkin + 1}</small></div>` : ''}
-        ${P.pass.premium ? '<div class="prem-on">★ PREMIUM</div>' : `<button class="btn prem-btn ${P.gems >= PASS_PRICE ? '' : 'poor'}" id="p-prem" ${P.gems >= PASS_PRICE ? '' : 'disabled'}>★ PREMIUM<small>${gemIcon()}${PASS_PRICE}</small></button>`}
+        <div class="ph-acts">
+          ${n > 1 ? `<button class="btn primary" id="p-all">CLAIM ALL · ${n}</button>` : ''}
+          <button class="btn" id="p-mis">MISSIONS${weeklyClaimable() ? '<i class="dot"></i>' : ''}</button>
+          ${P.pass.premium ? '<div class="prem-on">★ PREMIUM</div>' : `<button class="btn prem-btn" id="p-prem">★ PREMIUM<small>${gemIcon()}${PASS_PRICE}</small></button>`}
+        </div>
       </div>
       <div class="track-wrap">
         <div class="track-labels"><span class="tl-prem">★ PREMIUM</span><span class="tl-free">FREE</span></div>
         <div class="track" id="p-track">${PASS.map((p, i) => {
-          const reached = i < tier;
-          const fc = P.pass.free.includes(i), pc = P.pass.prem.includes(i);
-          const fs = fc ? 'claimed' : reached ? 'ready' : 'future';
-          const ps = pc ? 'claimed' : !P.pass.premium ? 'locked' : reached ? 'ready' : 'future';
-          return `<div class="tcol${reached ? ' reached' : ''}${i === tier ? ' current' : ''}">
+    const reached = i < tier;
+    const fs = P.pass.free.includes(i) ? 'claimed' : reached ? 'ready' : 'future';
+    const ps = P.pass.prem.includes(i) ? 'claimed' : !P.pass.premium ? 'locked' : reached ? 'ready' : 'future';
+    return `<div class="tcol${reached ? ' reached' : ''}${i === tier ? ' current' : ''}">
             ${tileHtml(p.prem, ps, `data-pp="${i}"`)}
             <div class="tnodeP"><i></i><b>${i + 1}</b></div>
             ${tileHtml(p.free, fs, `data-pf="${i}"`)}
           </div>`;
-        }).join('')}</div>
+  }).join('')}
+          <div class="tcol bonus${max ? ' reached current' : ''}"><div class="bonus-t"><b>BONUS</b><small>every ${PASS_BONUS_XP} XP after tier ${PASS.length}</small></div><div class="tnodeP"><i></i><b>+</b></div>
+            ${tileHtml({ chest: bonus.chest }, bonus.ready > 0 ? 'ready' : 'future', 'data-bonus="1"')}</div></div>
       </div>
+      <h3 id="p-missions">Weekly missions <small>new in ${weekDaysLeft()} days</small></h3>
+      <div class="miss">${P.weekly.list.map(missionRow).join('')}</div>
     </div>`;
-  $('p-prem')?.addEventListener('click', () => { if (buyPremium()) { toast('Premium pass unlocked!'); renderMenu(); } });
   if (P.pass.carried) { toast(`Season ${P.pass.from} ended — ${P.pass.carried} unclaimed rewards were added to your account`); P.pass.carried = 0; save(); }
-  c.querySelectorAll('.rtile.ready[data-pf]').forEach((b) => b.addEventListener('click', () => claimPassUi(+b.dataset.pf, false)));
-  c.querySelectorAll('.rtile.ready[data-pp]').forEach((b) => b.addEventListener('click', () => claimPassUi(+b.dataset.pp, true)));
+  $('p-prem')?.addEventListener('click', openPremium);
+  $('p-mis').addEventListener('click', () => $('p-missions').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  $('p-all')?.addEventListener('click', () => { showClaimed(claimPassAll()); renderMenu(); });
+  c.querySelectorAll('[data-wk]').forEach((b) => b.addEventListener('click', () => present(claimWeekly(+b.dataset.wk))));
+  c.querySelectorAll('[data-pf],[data-pp]').forEach((b) => b.addEventListener('click', () => {
+    const prem = b.dataset.pp !== undefined, i = +(prem ? b.dataset.pp : b.dataset.pf);
+    if (b.classList.contains('ready')) { present(claimPass(i, prem)); return; }
+    openRewardInfo(PASS[i][prem ? 'prem' : 'free'], b.classList.contains('claimed') ? 'Already claimed.' : prem && !P.pass.premium ? `Premium reward of tier ${i + 1}.` : `Reach tier ${i + 1} to claim it.`);
+  }));
+  c.querySelector('[data-bonus]').addEventListener('click', () => (bonus.ready > 0 ? present(claimPassBonus()) : openRewardInfo({ chest: bonus.chest }, `One more chest for every ${PASS_BONUS_XP} XP after the last tier.`)));
   requestAnimationFrame(() => {
     const tr = $('p-track');
     const cur = tr?.querySelector('.tcol.current') || tr?.lastElementChild;
     if (tr && cur) tr.scrollLeft = cur.offsetLeft - tr.clientWidth / 2 + cur.clientWidth / 2;
   });
-}
-function claimPassUi(i, prem) {
-  const rw = claimPass(i, prem);
-  if (!rw) return;
-  if (rw.chest) { P.pendingChests.pop(); save(); openChest(rw.chest); } else toastReward(rw);
-  renderMenu();
 }
 
 /* -------------------------------------------------------------------- road */
@@ -792,30 +952,35 @@ function renderRoad(c) {
   if (nextIdx < 0) nextIdx = ROAD.length;
   const prev = nextIdx > 0 ? ROAD[nextIdx - 1].trophies : 0;
   const nxt = ROAD[nextIdx];
+  const n = roadClaimable();
+  const big = ROAD.find((m) => m.trophies > P.trophies && m.reward.skin);
   c.innerHTML = `
     <div class="road2">
       <div class="road-hero">
         <div class="rh-trophy">${trophyIcon()}</div>
         <div class="rh-main"><div class="kicker">TROPHY ROAD</div><b class="rh-num">${P.trophies}</b>
-          <small>${nxt ? `${nxt.trophies - P.trophies} trophies to the next reward` : 'Road complete!'} · win maps for +10 plus stars and map bonus, a defeat costs up to 4</small></div>
+          <small>${nxt ? `${nxt.trophies - P.trophies} trophies to the next reward` : 'Road complete!'}<span class="rh-more"> · win maps for +10 plus stars and map bonus, a defeat costs up to 4</span></small></div>
+        ${n > 1 ? `<button class="btn primary" id="r-all">CLAIM ALL · ${n}</button>` : ''}
+        ${big ? `<button class="rh-goal" id="r-goal" style="--rc:${RARITY_COLORS[SKINS[big.reward.skin].rarity]}">${pic(turretPortrait('cannon', big.reward.skin))}<span><small>NEXT SKIN</small><b>${SKINS[big.reward.skin].name}</b><em>${trophyIcon()}${big.trophies}</em></span></button>` : ''}
       </div>
       <div class="track road-track" id="r-track">${ROAD.map((m, i) => {
-        const reached = P.trophies >= m.trophies;
-        const claimed = P.road.claimed.includes(i);
-        const st = claimed ? 'claimed' : reached ? 'ready' : 'future';
-        const frac = reached ? 1 : i === nextIdx ? Math.max(0, (P.trophies - prev) / (m.trophies - prev)) : 0;
-        return `<div class="rcol${reached ? ' reached' : ''}${i === nextIdx ? ' next' : ''}${m.reward.skin ? ' big' : ''}">
+    const reached = P.trophies >= m.trophies;
+    const claimed = P.road.claimed.includes(i);
+    const st = claimed ? 'claimed' : reached ? 'ready' : 'future';
+    const frac = reached ? 1 : i === nextIdx ? Math.max(0, (P.trophies - prev) / (m.trophies - prev)) : 0;
+    return `<div class="rcol${reached ? ' reached' : ''}${i === nextIdx ? ' next' : ''}${m.reward.skin ? ' big' : ''}">
           ${tileHtml(m.reward, st, `data-r="${i}"`)}
           <div class="rrail"><i style="width:${frac * 100}%"></i></div>
           <div class="rmark">${trophyIcon()}<b>${m.trophies}</b></div>
         </div>`;
-      }).join('')}</div>
+  }).join('')}</div>
     </div>`;
-  c.querySelectorAll('.rtile.ready[data-r]').forEach((b) => b.addEventListener('click', () => {
-    const rw = claimRoad(+b.dataset.r);
-    if (!rw) return;
-    if (rw.chest) { P.pendingChests.pop(); save(); openChest(rw.chest); } else toastReward(rw);
-    renderMenu();
+  $('r-all')?.addEventListener('click', () => { showClaimed(claimRoadAll()); renderMenu(); });
+  $('r-goal')?.addEventListener('click', () => openRewardInfo(big.reward, `Reach ${big.trophies} trophies to get it for free.`));
+  c.querySelectorAll('.rtile[data-r]').forEach((b) => b.addEventListener('click', () => {
+    const i = +b.dataset.r;
+    if (b.classList.contains('ready')) present(claimRoad(i));
+    else openRewardInfo(ROAD[i].reward, b.classList.contains('claimed') ? 'Already claimed.' : `Reach ${ROAD[i].trophies} trophies to claim it.`);
   }));
   requestAnimationFrame(() => {
     const tr = $('r-track');
@@ -909,7 +1074,14 @@ function countUp(el, to, ms = 600) {
   requestAnimationFrame(tick);
 }
 
-export function openChest(kind) {
+/** Open every waiting chest, one after another. */
+export function openPending() {
+  const k = P.pendingChests.shift();
+  if (!k) return;
+  save();
+  openChest(k, openPending);
+}
+export function openChest(kind, then) {
   const c = CHESTS[kind];
   const ov = $('chest-ov');
   ov.style.setProperty('--cc', c.color);
@@ -946,9 +1118,10 @@ export function openChest(kind) {
     for (const [t, n] of Object.entries(rw.cards)) {
       const isNew = rw.unlocked.includes(t);
       const rar = TURRETS[t].rarity || 'common';
-      list.push({ tier: isNew ? 3 : 2, color: isNew ? RARITY_COLORS[rar] : TURRETS[t].color, art: pic(turretPortrait(t, skinOf(t))) || turretIcon(t), n, prefix: '×', label: isNew ? `NEW ${rar.toUpperCase()} TURRET · ${TURRETS[t].name}` : `${TURRETS[t].name} cards`, isNew });
+      list.push({ tier: isNew ? 3 : 2, color: isNew ? RARITY_COLORS[rar] : TURRETS[t].color, art: pic(turretPortrait(t, skinOf(t))) || turretIcon(t), n: rw.converted[t] || n, prefix: rw.converted[t] ? '+' : '×', label: rw.converted[t] ? `${TURRETS[t].name} is maxed: coins instead` : isNew ? `NEW ${rar.toUpperCase()} TURRET · ${TURRETS[t].name}` : `${TURRETS[t].name} cards`, isNew });
     }
-    if (rw.skin) list.push({ tier: 3, color: RARITY_COLORS[SKINS[rw.skin].rarity], art: pic(turretPortrait('cannon', rw.skin)), n: 1, prefix: '', label: `${SKINS[rw.skin].rarity.toUpperCase()} SKIN · ${SKINS[rw.skin].name}`, skin: true });
+    if (rw.dupGems) list.push({ tier: 2, color: '#5ad8ff', art: gemIcon(), n: rw.dupGems, prefix: '+', label: 'Skin already owned: gems instead' });
+    else if (rw.skin) list.push({ tier: 3, color: RARITY_COLORS[SKINS[rw.skin].rarity], art: pic(turretPortrait('cannon', rw.skin)), n: 1, prefix: '', label: `${SKINS[rw.skin].rarity.toUpperCase()} SKIN · ${SKINS[rw.skin].name}`, skin: true });
     // Save the best for last.
     return list.sort((a, b) => a.tier - b.tier);
   };
@@ -1014,7 +1187,7 @@ export function openChest(kind) {
   // tap anywhere on the screen (not only on the chest in the middle)
   ov.onclick = (ev) => { if (!ev.target.closest('#chest-ok') && !ev.target.closest('.chest-items')) tap(ev); };
   setTimeout(() => { if (!opened && taps === 0) open(); }, 2600);
-  $('chest-ok').addEventListener('click', (ev) => { ev.stopPropagation(); stopFx?.(); ov.classList.remove('show'); renderMenu(); });
+  $('chest-ok').addEventListener('click', (ev) => { ev.stopPropagation(); stopFx?.(); ov.classList.remove('show'); renderMenu(); then?.(); });
 }
 
 

@@ -28,16 +28,20 @@ export function ensureMeta() {
   P.slots ??= [null, null, null, null];
   P.skins ??= { factory: true };
   P.skinSel ??= {};
-  P.pass ??= { season: SEASON.n, xp: 0, premium: false, free: [], prem: [] };
+  P.pass ??= { season: SEASON.n, xp: 0, premium: false, free: [], prem: [], v: 2 };
   P.road ??= { claimed: [] };
   P.quests ??= { date: '', list: [] };
   P.daily ??= { date: '', gift: false, bought: [] };
   P.pendingChests ??= [];
+  P.gift ??= { day: 0 };
+  P.weekly ??= { week: -1, list: [] };
+  P.pass.bonus ??= 0;
   // v2 redesign: English first, straight to the map. Runs once per save; settings can turn each back on.
   if (P.settings && !(P.settings.v >= 2)) Object.assign(P.settings, { lang: 'en', bunker: false, theme: 'dark', layout: {} });
   P.settings = { ...DEFAULT_SETTINGS, ...(P.settings || {}), v: 2 };
   P.best ??= {};
   for (const t of TURRET_ORDER) if (P.unlocked[t]) P.tlevel[t] ??= 1;
+  if (!P.pass.v) { P.pass.xp = Math.round(P.pass.xp * (PASS_TIER_XP / 120)); P.pass.v = 2; }   // tiers got longer: keep the tier already reached
   rollSeason(); // after every other field exists: rolling over grants rewards
   if (SANDBOX) maxEverything();
   refreshDaily();
@@ -263,7 +267,9 @@ export function rollChest(kind) {
   const c = CHESTS[kind];
   const r = Math.random;
   const out = { kind, coins: Math.round(c.coins[0] + r() * (c.coins[1] - c.coins[0])), gems: 0, cards: {}, abilities: {}, skin: null, unlocked: [] };
-  const owned = TURRET_ORDER.filter((t) => P.unlocked[t]);
+  const all = TURRET_ORDER.filter((t) => P.unlocked[t]);
+  const growing = all.filter((t) => tlevel(t) < MAX_TLEVEL);   // maxed turrets need no more cards
+  const owned = growing.length ? growing : all;
   const types = [];
   for (let i = 0; i < c.kinds; i++) types.push(owned[Math.floor(r() * owned.length)]);
   // Brawl-box style: a chance to find a NEW turret, rarest first
@@ -297,7 +303,7 @@ export function rollChest(kind) {
   }
   if (r() < c.skin) {
     // common skins drop far more often than rare ones
-    const missing = SKIN_ORDER.filter((s) => !P.skins[s]);
+    const missing = SKIN_ORDER.filter((s) => !P.skins[s] && !seasonOnly(s));
     const total = missing.reduce((a, s) => a + (SKIN_WEIGHT[SKINS[s].rarity] || 1), 0);
     let roll = r() * total;
     for (const s of missing) { roll -= SKIN_WEIGHT[SKINS[s].rarity] || 1; if (roll <= 0) { out.skin = s; break; } }
@@ -305,18 +311,26 @@ export function rollChest(kind) {
   return out;
 }
 
+export const CARD_COINS = 8;
+export const skinGems = (id) => Math.max(10, Math.round(SKINS[id].price * 0.3));
+
 /** Applies any reward object: {coins, gems, cards, abilities, skin, chest, pass} */
 export function grant(rw) {
   if (rw.coins) P.coins += rw.coins;
   if (rw.gems) P.gems += rw.gems;
   rw.unlocked = rw.unlocked || [];
+  rw.converted = {};                 // turret → coins paid for cards it can no longer use
   for (const [t, n] of Object.entries(rw.cards || {})) {
+    if (P.unlocked[t] && tlevel(t) >= MAX_TLEVEL) { rw.converted[t] = n * CARD_COINS; P.coins += n * CARD_COINS; continue; }
     P.cards[t] = (P.cards[t] || 0) + n;
     if (!P.unlocked[t]) { P.unlocked[t] = true; P.tlevel[t] = 1; P.cards[t] = Math.max(0, P.cards[t] - 1); rw.unlocked.push(t); }
   }
   for (const [a, n] of Object.entries(rw.abilities || {})) P.abilities[a] = (P.abilities[a] || 0) + n;
   for (const [a, n] of Object.entries(rw.abCards || {})) P.abCards[a] = (P.abCards[a] || 0) + n;
-  if (rw.skin) P.skins[rw.skin] = true;
+  if (rw.skin) {
+    // a skin you already own pays gems instead of nothing
+    if (P.skins[rw.skin]) { rw.dupGems = skinGems(rw.skin); P.gems += rw.dupGems; } else P.skins[rw.skin] = true;
+  }
   if (rw.chest) P.pendingChests.push(rw.chest);
   if (rw.passXp) addPassXp(rw.passXp);
   save();
@@ -347,11 +361,25 @@ export function claimRoad(i) {
   P.road.claimed.push(i);
   return grant({ ...m.reward });
 }
+/** One result for several rewards claimed together; chests are listed in `chests` (they wait in pendingChests). */
+function mergeRewards(list) {
+  const out = { coins: 0, gems: 0, abilities: {}, cards: {}, abCards: {}, skins: [], chests: [], n: list.length };
+  for (const rw of list) {
+    out.coins += (rw.coins || 0) + Object.values(rw.converted || {}).reduce((a, b) => a + b, 0);
+    out.gems += (rw.gems || 0) + (rw.dupGems || 0);
+    for (const k of ['abilities', 'cards', 'abCards']) for (const [id, n] of Object.entries(rw[k] || {})) out[k][id] = (out[k][id] || 0) + n;
+    if (rw.skin && !rw.dupGems) out.skins.push(rw.skin);
+    if (rw.chest) out.chests.push(rw.chest);
+  }
+  return out;
+}
+export const claimRoadAll = () => mergeRewards(ROAD.map((_, i) => claimRoad(i)).filter(Boolean));
 export const roadClaimable = () => ROAD.filter((m, i) => P.trophies >= m.trophies && !P.road.claimed.includes(i)).length;
 
 /* ------------------------------------------------------------- battle pass */
-export const PASS_TIER_XP = 120;
+export const PASS_TIER_XP = 300;
 export const PASS_PRICE = 450;
+export const PASS_BONUS_XP = 600;   // past the last tier every 600 XP is one more chest
 // Seasons run by date. When a new one starts, rewards already reached but not claimed in the
 // old pass are granted automatically, then the pass starts over.
 export const SEASONS = [
@@ -360,13 +388,18 @@ export const SEASONS = [
   { n: 3, name: 'Frozen Core', start: '2026-11-05', end: '2026-12-17', skins: { 9: 'arctic', 19: 'crystal', 29: 'gold' } },
 ];
 const SEASON_NAMES = ['Molten Dawn', 'Ghost Signal', 'Iron Tide', 'Neon Rain', 'Dust Devils', 'Black Ice'];
+// every season ends with its own skin; it stays out of the shop until the season is over
+const SEASON_SKINS = ['molten', 'ghost', 'irontide', 'neonrain', 'dust', 'blackice'];
+const EPIC_TURN = ['obsidian', 'toxic', 'crystal', 'camo'], LEGEND_TURN = ['royal', 'neon', 'tempest', 'void'];
+export const skinHidden = (id) => SKINS[id].season > SEASON.n && !P.skins[id];   // a later season's reward
+export const seasonOnly = (id) => SKINS[id].season >= SEASON.n;
 const SEASON_MS = 42 * 86400000;
 function seasonNow(d = new Date()) {
   const day = d.toISOString().slice(0, 10);
   // past the hand-made list a new six-week season follows automatically, so the pass never runs dry
   while (SEASONS[SEASONS.length - 1].end <= day) {
     const l = SEASONS[SEASONS.length - 1], n = l.n + 1;
-    SEASONS.push({ n, name: SEASON_NAMES[(n - 4) % SEASON_NAMES.length], start: l.end, end: new Date(Date.parse(l.end + 'T00:00:00Z') + SEASON_MS).toISOString().slice(0, 10), skins: SEASONS[(n - 1) % 3].skins });
+    SEASONS.push({ n, name: SEASON_NAMES[(n - 4) % SEASON_NAMES.length], start: l.end, end: new Date(Date.parse(l.end + 'T00:00:00Z') + SEASON_MS).toISOString().slice(0, 10), skins: { 9: EPIC_TURN[n % 4], 19: LEGEND_TURN[n % 4], 29: SEASON_SKINS[(n - 4) % SEASON_SKINS.length] } });
   }
   return SEASONS.find((s) => day >= s.start && day < s.end) || SEASONS[SEASONS.length - 1];
 }
@@ -381,7 +414,9 @@ function rollSeason() {
     if (!P.pass.free.includes(i)) { grant({ ...old[i].free }); n++; }
     if (P.pass.premium && !P.pass.prem.includes(i)) { grant({ ...old[i].prem }); n++; }
   }
-  P.pass = { season: SEASON.n, xp: 0, premium: false, free: [], prem: [], carried: n, from: P.pass.season };
+  const left = Math.floor(Math.max(0, P.pass.xp - old.length * PASS_TIER_XP) / PASS_BONUS_XP) - (P.pass.bonus || 0);
+  for (let i = 0; i < left; i++) { grant({ chest: P.pass.premium ? 'gold' : 'iron' }); n++; }
+  P.pass = { season: SEASON.n, xp: 0, premium: false, free: [], prem: [], bonus: 0, v: 2, carried: n, from: P.pass.season };
 }
 function buildPass(season = SEASON.n) {
   const tiers = [];
@@ -409,9 +444,28 @@ export function buyPremium() {
   save();
   return true;
 }
+/** Everything the premium lane holds, for the purchase screen. */
+export const passPremiumTotal = () => mergeRewards(PASS.map((t) => t.prem));
+/** Bonus chests after the last tier. */
+export function passBonus() {
+  const over = Math.max(0, P.pass.xp - PASS.length * PASS_TIER_XP);
+  return { chest: P.pass.premium ? 'gold' : 'iron', ready: Math.floor(over / PASS_BONUS_XP) - (P.pass.bonus || 0), into: over % PASS_BONUS_XP };
+}
+export function claimPassBonus() {
+  const b = passBonus();
+  if (b.ready < 1) return null;
+  P.pass.bonus = (P.pass.bonus || 0) + 1;
+  return grant({ chest: b.chest });
+}
+export function claimPassAll() {
+  const got = [];
+  for (let i = 0; i < passTier(); i++) got.push(claimPass(i, false), claimPass(i, true));
+  while (passBonus().ready > 0) got.push(claimPassBonus());
+  return mergeRewards(got.filter(Boolean));
+}
 export const passClaimable = () => {
   const t = passTier();
-  let n = 0;
+  let n = Math.max(0, passBonus().ready);
   for (let i = 0; i < t; i++) {
     if (!P.pass.free.includes(i)) n++;
     if (P.pass.premium && !P.pass.prem.includes(i)) n++;
@@ -430,6 +484,27 @@ const QUEST_POOL = [
   { id: 'upgrades', text: 'Buy {n} turret upgrades', goals: [10, 20, 35] },
   { id: 'combo', text: 'Reach a {n}× combo', goals: [8, 12, 18], max: true },
 ];
+const WEEKLY_POOL = [
+  { id: 'kills', goal: 1000, xp: 450, gems: 15 }, { id: 'weak', goal: 150, xp: 450, gems: 15 }, { id: 'waves', goal: 80, xp: 450, gems: 15 },
+  { id: 'wins', goal: 8, xp: 600, gems: 20 }, { id: 'manualKills', goal: 250, xp: 600, gems: 20 }, { id: 'upgrades', goal: 120, xp: 450, gems: 15 },
+];
+const weekNo = () => Math.floor((Date.now() / 86400000 - 4) / 7);      // weeks start on Monday, 00:00 UTC
+export const weekDaysLeft = () => Math.ceil((weekNo() + 1) * 7 + 4 - Date.now() / 86400000);
+export function claimWeekly(i) {
+  const q = P.weekly.list[i];
+  if (!q || q.claimed || q.prog < q.goal) return null;
+  q.claimed = true;
+  return grant({ gems: q.gems, passXp: q.xp });
+}
+export const weeklyClaimable = () => P.weekly.list.filter((q) => !q.claimed && q.prog >= q.goal).length;
+/** All three daily quests done and claimed: a gem bonus on top. */
+export const QUEST_BONUS_GEMS = 15;
+export const questBonusReady = () => !P.quests.bonus && P.quests.list.every((q) => q.claimed);
+export function claimQuestBonus() {
+  if (!questBonusReady()) return null;
+  P.quests.bonus = true;
+  return grant({ gems: QUEST_BONUS_GEMS });
+}
 export function refreshDaily() {
   const d = today();
   if (P.quests.date !== d) {
@@ -441,14 +516,21 @@ export function refreshDaily() {
       const k = Math.floor(r() * 3);
       list.push({ id: q.id, goal: q.goals[k], prog: 0, claimed: false, coins: 100 + k * 80, xp: 60 + k * 40 });
     }
-    P.quests = { date: d, list };
+    P.quests = { date: d, list, bonus: false };
   }
   if (P.daily.date !== d) P.daily = { date: d, gift: false, bought: [] };
+  // three bigger missions every Monday, paid in pass XP and gems
+  const week = weekNo();
+  if (P.weekly.week !== week) {
+    const r = rng(hashStr(`week-${week}`)), pool = WEEKLY_POOL.slice(), list = [];
+    for (let i = 0; i < 3; i++) list.push({ ...pool.splice(Math.floor(r() * pool.length), 1)[0], prog: 0, claimed: false });
+    P.weekly = { week, list };
+  }
 }
 export const questText = (q) => QUEST_POOL.find((x) => x.id === q.id).text.replace('{n}', q.goal);
 export function questProgress(id, amount = 1) {
   const pool = QUEST_POOL.find((x) => x.id === id);
-  for (const q of P.quests.list) {
+  for (const q of [...P.quests.list, ...P.weekly.list]) {
     if (q.id !== id || q.claimed) continue;
     q.prog = pool.max ? Math.max(q.prog, amount) : q.prog + amount;
   }
@@ -459,25 +541,33 @@ export function claimQuest(i) {
   q.claimed = true;
   return grant({ coins: q.coins, passXp: q.xp });
 }
-export const questsClaimable = () => P.quests.list.filter((q) => !q.claimed && q.prog >= q.goal).length;
+export const questsClaimable = () => P.quests.list.filter((q) => !q.claimed && q.prog >= q.goal).length + (questBonusReady() ? 1 : 0);
 
 /* --------------------------------------------------------------------- shop */
-export function dailyDeals() {
+// Rolled once a day and stored, so buying one deal (or unlocking a turret) never changes the others.
+const UNLOCK_GEMS = { common: 40, rare: 70, epic: 110, mythic: 160, legendary: 200 };
+function rollDeals() {
   const r = rng(hashStr(`deals-${today()}`));
+  const pick = (list) => list[Math.floor(r() * list.length)];
   const owned = TURRET_ORDER.filter((t) => P.unlocked[t]);
-  const t1 = owned[Math.floor(r() * owned.length)];
+  const growing = owned.filter((t) => tlevel(t) < MAX_TLEVEL);
   const locked = TURRET_ORDER.filter((t) => !P.unlocked[t]);
-  const t2 = locked.length ? locked[Math.floor(r() * locked.length)] : owned[Math.floor(r() * owned.length)];
-  const ab = ABILITY_ORDER[Math.floor(r() * ABILITY_ORDER.length)];
-  const skinPool = SKIN_ORDER.filter((s) => s !== 'factory');
-  const sk = skinPool[Math.floor(r() * skinPool.length)];
-  return [
-    { id: 'cards1', title: `${TURRETS[t1].name} cards ×20`, reward: { cards: { [t1]: 20 } }, cost: { coins: 250 } },
-    { id: 'cards2', title: locked.includes(t2) ? `Unlock ${TURRETS[t2].name}` : `${TURRETS[t2].name} cards ×12`, reward: { cards: { [t2]: locked.includes(t2) ? 2 : 12 } }, cost: { gems: locked.includes(t2) ? 60 : 20 } },
-    { id: 'ab', title: `${ABILITIES[ab].name} ×3`, reward: { abilities: { [ab]: 3 } }, cost: { coins: 300 } },
-    { id: 'skin', title: `${SKINS[sk].name} skin`, reward: { skin: sk }, cost: { gems: Math.round(SKINS[sk].price * 0.7) }, skin: sk },
-  ];
+  const skins = SKIN_ORDER.filter((s) => !P.skins[s] && !seasonOnly(s));
+  const list = [];
+  if (growing.length) { const t = pick(growing); list.push({ id: 'cards1', title: `${TURRETS[t].name} cards ×20`, reward: { cards: { [t]: 20 } }, cost: { coins: 250 } }); }
+  if (locked.length) { const t = pick(locked); list.push({ id: 'cards2', unlock: t, title: TURRETS[t].name, reward: { cards: { [t]: 3 } }, cost: { gems: UNLOCK_GEMS[TURRETS[t].rarity || 'common'] } }); }
+  else if (growing.length) { const t = pick(growing); list.push({ id: 'cards2', title: `${TURRETS[t].name} cards ×40`, reward: { cards: { [t]: 40 } }, cost: { gems: 30 } }); }
+  const ab = pick(ABILITY_ORDER);
+  list.push({ id: 'ab', title: `${ABILITIES[ab].name} ×3`, reward: { abilities: { [ab]: 3 } }, cost: { coins: 300 } });
+  list.push({ id: 'chest', title: CHESTS.iron.name, reward: { chest: 'iron' }, cost: { coins: 500 } });
+  if (skins.length) { const sk = pick(skins); list.push({ id: 'skin', title: `${SKINS[sk].name} skin`, reward: { skin: sk }, cost: { gems: Math.round(SKINS[sk].price * 0.7) }, was: SKINS[sk].price, skin: sk }); }
+  return list;
 }
+export function dailyDeals() {
+  if (!P.daily.deals) { P.daily.deals = rollDeals(); save(); }
+  return P.daily.deals;
+}
+export const dealDone = (d) => P.daily.bought.includes(d.id) || !!(d.skin && P.skins[d.skin]) || !!(d.unlock && P.unlocked[d.unlock]);
 export const SHOP_CHESTS = [
   { chest: 'iron', cost: { gems: 30 } },
   { chest: 'gold', cost: { gems: 80 } },
@@ -496,18 +586,25 @@ export function pay(cost) {
 }
 export function buyDeal(i) {
   const deal = dailyDeals()[i];
-  if (!deal || P.daily.bought.includes(deal.id) || (deal.skin && P.skins[deal.skin]) || !pay(deal.cost)) return null;
+  if (!deal || dealDone(deal) || !pay(deal.cost)) return null;
   P.daily.bought.push(deal.id);
   return grant({ ...deal.reward });
 }
+// Seven-day calendar: one claim a day, a missed day only waits (it never resets).
+export const GIFTS = [
+  { coins: 150 }, { abilities: { strike: 2 } }, { gems: 10 }, { coins: 350 }, { chest: 'iron' }, { gems: 15 }, { chest: 'gold', gems: 25 },
+];
+export const giftDay = () => P.gift.day % GIFTS.length;
 export function claimGift() {
   if (P.daily.gift) return null;
   P.daily.gift = true;
-  return grant({ coins: 100, abilities: { [ABILITY_ORDER[new Date().getDay() % 4]]: 1 } });
+  const rw = GIFTS[giftDay()];
+  P.gift.day++;
+  return grant({ ...rw });
 }
 export function buySkin(id) {
   const s = SKINS[id];
-  if (!s || P.skins[id] || !pay({ gems: s.price })) return false;
+  if (!s || P.skins[id] || seasonOnly(id) || !pay({ gems: s.price })) return false;
   P.skins[id] = true;
   save();
   return true;

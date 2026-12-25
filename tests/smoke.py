@@ -26,7 +26,8 @@ def check(ok, msg):
         fails.append(msg)
 
 
-def run(p, name, w, h):
+def open_page(p, w, h):
+    """A touch page of the given size; returns (browser, page, errors)."""
     errs = []
     b = p.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
     ctx = b.new_context(viewport={'width': w, 'height': h}, is_mobile=True, has_touch=True)
@@ -47,6 +48,11 @@ def run(p, name, w, h):
     pg = ctx.new_page()
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('console', lambda m: m.type == 'error' and errs.append(m.text))
+    return b, pg, errs
+
+
+def run(p, name, w, h):
+    b, pg, errs = open_page(p, w, h)
     t0 = time.time()
     pg.goto(BASE, wait_until='load', timeout=60000)
     pg.wait_for_function("window.__game && window.__game.G && !document.getElementById('loader')", timeout=60000)
@@ -116,7 +122,50 @@ def run(p, name, w, h):
     b.close()
 
 
+def menus(p):
+    """Shop, pass, road and armory: every purchase and claim changes the save by the right amount."""
+    b, pg, errs = open_page(p, 844, 390)
+    pg.goto(BASE, wait_until='load', timeout=60000)
+    pg.wait_for_function("window.__game && !document.getElementById('loader')", timeout=60000)
+    pg.evaluate("""async () => { const { MAPS } = await import('./src/config.js'); const P = __game.P;
+      Object.assign(P, { coins: 5000, gems: 1000, trophies: 200, level: 5 }); P.pass.xp = 1000;
+      MAPS.slice(0, 3).forEach((m) => { P.maps[m.id] = { unlocked: true, stars: 3, best: 3, cleared: true, endlessBest: 0 }; }); __game.showMenu(); }""")
+
+    def tap(sel):
+        pg.evaluate("(s) => document.querySelector(s).click()", sel)
+
+    def val(x):
+        return pg.evaluate(f'__game.P.{x}')
+
+    tap('[data-tab=shop]')
+    coins = val('coins')
+    tap('#s-gift')
+    check(val('coins') == coins + 150 and pg.query_selector('#s-gift') is None, 'menus: daily gift once')
+    tap('[data-st=chests]')
+    tap('[data-coins="0"]')
+    gems = val('gems')
+    tap('#buy-ok')
+    check(val('gems') == gems - 25 and val('coins') == coins + 750, 'menus: purchase after confirming')
+    tap('[data-tab=pass]')
+    tap('#p-prem')
+    tap('#buy-ok')
+    check(val('pass.premium') and val('gems') == gems - 475, 'menus: premium pass')
+    tap('#p-all')
+    check(val('pass.free.length') == 3 and val('pass.prem.length') == 3, 'menus: claim all in the pass')
+    tap('.ov-x')
+    tap('[data-tab=road]')
+    tap('#r-all')
+    check(val('road.claimed.length') == 5, 'menus: claim all on the trophy road')
+    tap('.ov-x')
+    tap('[data-tab=armory]')
+    check(pg.evaluate("document.querySelector('.tcard .bar').getBoundingClientRect().bottom < innerHeight"), 'menus: whole turret cards fit on a phone')
+    real = [e for e in errs if 'favicon' not in e]
+    check(not real, 'menus: no page errors' + ('' if not real else ' → ' + ' | '.join(real[:5])))
+    b.close()
+
+
 with sync_playwright() as p:
+    menus(p)
     run(p, 'landscape', 844, 390)
     run(p, 'tablet', 1180, 820)
 
