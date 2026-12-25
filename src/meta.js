@@ -6,8 +6,8 @@ import { TURRET_POWERS, POWER_UNLOCK, POWER_PRICE, GEARS } from './powers.js';
 /* ----------------------------------------------------------------- defaults */
 export const DEFAULT_SETTINGS = {
   voice: true,
-  lang: /^(cs|sk)/i.test((typeof navigator !== 'undefined' && navigator.language) || '') ? 'cs' : 'en',
-  theme: 'dark', uiScale: 1, sens: 1.3, volume: 0.8, leftHanded: false, layout: {}, cockpit: true,
+  lang: 'en',
+  theme: 'dark', uiScale: 1, sens: 1.3, volume: 0.8, leftHanded: false, layout: {}, cockpit: true, bunker: false,
   gyro: false, gyroSens: 1, aimAssist: true, clips: true,
 };
 
@@ -33,7 +33,9 @@ export function ensureMeta() {
   P.quests ??= { date: '', list: [] };
   P.daily ??= { date: '', gift: false, bought: [] };
   P.pendingChests ??= [];
-  P.settings = { ...DEFAULT_SETTINGS, ...(P.settings || {}) };
+  // v2 redesign: English first, straight to the map. Runs once per save; settings can turn each back on.
+  if (P.settings && !(P.settings.v >= 2)) Object.assign(P.settings, { lang: 'en', bunker: false, theme: 'dark', layout: {} });
+  P.settings = { ...DEFAULT_SETTINGS, ...(P.settings || {}), v: 2 };
   P.best ??= {};
   for (const t of TURRET_ORDER) if (P.unlocked[t]) P.tlevel[t] ??= 1;
   rollSeason(); // after every other field exists: rolling over grants rewards
@@ -357,8 +359,15 @@ export const SEASONS = [
   { n: 2, name: 'Storm Front', start: '2026-09-24', end: '2026-11-05', skins: { 9: 'camo', 19: 'tempest', 29: 'void' } },
   { n: 3, name: 'Frozen Core', start: '2026-11-05', end: '2026-12-17', skins: { 9: 'arctic', 19: 'crystal', 29: 'gold' } },
 ];
+const SEASON_NAMES = ['Molten Dawn', 'Ghost Signal', 'Iron Tide', 'Neon Rain', 'Dust Devils', 'Black Ice'];
+const SEASON_MS = 42 * 86400000;
 function seasonNow(d = new Date()) {
   const day = d.toISOString().slice(0, 10);
+  // past the hand-made list a new six-week season follows automatically, so the pass never runs dry
+  while (SEASONS[SEASONS.length - 1].end <= day) {
+    const l = SEASONS[SEASONS.length - 1], n = l.n + 1;
+    SEASONS.push({ n, name: SEASON_NAMES[(n - 4) % SEASON_NAMES.length], start: l.end, end: new Date(Date.parse(l.end + 'T00:00:00Z') + SEASON_MS).toISOString().slice(0, 10), skins: SEASONS[(n - 1) % 3].skins });
+  }
   return SEASONS.find((s) => day >= s.start && day < s.end) || SEASONS[SEASONS.length - 1];
 }
 export const SEASON = seasonNow();

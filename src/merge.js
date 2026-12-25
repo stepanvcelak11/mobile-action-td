@@ -23,6 +23,13 @@ function mergeGeometries(geos) {
   return out;
 }
 
+function flip(g) {
+  for (const a of Object.values(g.attributes)) {
+    const n = a.itemSize, v = a.array;
+    for (let i = 0; i < a.count; i += 3) for (let k = 0; k < n; k++) { const p = (i + 1) * n + k, q = (i + 2) * n + k, t = v[p]; v[p] = v[q]; v[q] = t; }
+  }
+}
+
 /** Merge `group`'s static mesh children per material. Returns how many meshes were removed. */
 export function mergeStatic(group, keep = new Set()) {
   const byMat = new Map();
@@ -38,6 +45,7 @@ export function mergeStatic(group, keep = new Set()) {
       m.updateMatrix();
       const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone());
       g.applyMatrix4(m.matrix);
+      if (m.matrix.determinant() < 0) flip(g);        // mirrored part: keep its faces pointing outwards
       return g;
     });
     const mesh = new THREE.Mesh(mergeGeometries(geos), material);

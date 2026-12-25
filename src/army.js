@@ -7,14 +7,16 @@
 //
 // main.js hooks (see army.HOOKS at the bottom for the exact list).
 import * as THREE from 'three';
+import { boxG, cylG, METAL } from './shapes.js';
+import { mergeStatic, referenced } from './merge.js';
 import { sfx, sfxAt } from './audio.js';
 
 export const DEPLOY_TYPES = ['barracks', 'factory', 'helipad', 'carrier'];
 export const UNITS = {
-  soldier: { name: 'Rifleman', hp: 65, speed: 3.4, range: 8.5, dmg: 6, rate: 0.5, block: 1, air: false, hitsAir: 0.5, radius: 0.45, squad: 2, cap: 4, color: '#3a7bd5' },
-  tank: { name: 'Light Tank', hp: 360, speed: 2.3, range: 12, dmg: 28, rate: 1.7, splash: 2.2, block: 3, air: false, hitsAir: 0, radius: 1.1, squad: 1, cap: 2, color: '#3a7bd5' },
-  jet: { name: 'Jet Fighter', hp: 150, speed: 13, range: 16, dmg: 26, rate: 0.75, splash: 1.6, block: 0, air: true, hitsAir: 1, radius: 1.3, squad: 1, cap: 2, alt: 9, color: '#3a7bd5' },
-  heli: { name: 'Gunship', hp: 170, speed: 6.5, range: 13, dmg: 15, rate: 0.8, splash: 1.3, block: 0, air: true, hitsAir: 1, radius: 1.2, squad: 1, cap: 2, alt: 6.5, color: '#3a7bd5' },
+  soldier: { name: 'Rifleman', hp: 65, speed: 3.4, range: 8.5, dmg: 6, rate: 0.5, block: 1, air: false, hitsAir: 0.5, radius: 0.45, squad: 2, cap: 4, color: '#56718f' },
+  tank: { name: 'Light Tank', hp: 360, speed: 2.3, range: 12, dmg: 28, rate: 1.7, splash: 2.2, block: 3, air: false, hitsAir: 0, radius: 1.1, squad: 1, cap: 2, color: '#56718f' },
+  jet: { name: 'Jet Fighter', hp: 150, speed: 13, range: 16, dmg: 26, rate: 0.75, splash: 1.6, block: 0, air: true, hitsAir: 1, radius: 1.3, squad: 1, cap: 2, alt: 9, color: '#56718f' },
+  heli: { name: 'Gunship', hp: 170, speed: 6.5, range: 13, dmg: 15, rate: 0.8, splash: 1.3, block: 0, air: true, hitsAir: 1, radius: 1.2, squad: 1, cap: 2, alt: 6.5, color: '#56718f' },
 };
 const UNIT_OF = { barracks: 'soldier', factory: 'tank', helipad: 'heli', carrier: 'jet' };
 
@@ -27,7 +29,7 @@ const _ray = new THREE.Ray();
 
 /* --------------------------------------------------------------- models */
 const mats = new Map();
-const mat = (c, o = {}) => { const k = c + JSON.stringify(o); if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.55, metalness: 0.3, ...o })); return mats.get(k); };
+const mat = (c, o = {}) => { const k = c + JSON.stringify(o); if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.3, defines: { ...METAL }, ...o })); return mats.get(k); };
 const glowM = (c) => { const k = 'g' + c; if (!mats.has(k)) mats.set(k, new THREE.MeshBasicMaterial({ color: c, toneMapped: false })); return mats.get(k); };
 function add(parent, geo, m, x = 0, y = 0, z = 0, shadow = true) {
   const mesh = new THREE.Mesh(geo, m);
@@ -40,23 +42,47 @@ function buildSoldier() {
   const g = new THREE.Group();
   const body = new THREE.Group();
   g.add(body);
-  const blue = mat('#3a7bd5'), dark = mat('#1d2a3a'), skin = mat('#e0b48a'), gun = mat('#2a2f36', { metalness: 0.6 });
-  add(body, new THREE.CapsuleGeometry(0.2, 0.42, 3, 8), blue, 0, 0.95, 0);
-  add(body, new THREE.BoxGeometry(0.36, 0.24, 0.22), dark, 0, 0.9, -0.12);
-  add(body, new THREE.SphereGeometry(0.16, 10, 8), skin, 0, 1.42, 0);
-  const helmet = add(body, new THREE.SphereGeometry(0.19, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat('#2e5a2e'), 0, 1.46, 0);
-  helmet.scale.y = 0.8;
+  const blue = mat('#56718f'), dark = mat('#2b3644'), skin = mat('#e0b48a'), gun = mat('#2a2f36', { metalness: 0.6 });
+  const vest = mat('#2c3f57'), web = mat('#8a7a52', { metalness: 0, roughness: 0.9 }), armour = mat('#6d8aa8');
+  add(body, new THREE.CapsuleGeometry(0.17, 0.3, 4, 14).scale(1.15, 1, 0.85), blue, 0, 0.93, 0);
+  add(body, boxG(0.42, 0.34, 0.32, 0.05), vest, 0, 1.03, 0);
+  add(body, boxG(0.3, 0.2, 0.06, 0.02), armour, 0, 1.08, 0.17);
+  for (const x of [-0.13, 0, 0.13]) add(body, boxG(0.1, 0.11, 0.09, 0.02), web, x, 0.86, 0.17);
+  add(body, boxG(0.34, 0.4, 0.18, 0.04), vest, 0, 1.06, -0.23);
+  add(body, new THREE.CapsuleGeometry(0.07, 0.26, 3, 10).rotateZ(Math.PI / 2), web, 0, 1.31, -0.23);
+  // arms, both on the rifle
+  for (const [x, el, hand] of [[-0.27, [-0.24, 0.98, 0.16], [0.08, 1.05, 0.46]], [0.27, [0.32, 0.98, 0.08], [0.18, 1.03, 0.24]]]) {
+    add(body, new THREE.SphereGeometry(0.1, 12, 8), armour, x, 1.19, 0);
+    const limb = (a, b, m) => {
+      const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), l = d.length();
+      const o = add(body, new THREE.CapsuleGeometry(0.055, l, 3, 8), m, ...A.clone().addScaledVector(d, 0.5));
+      o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    };
+    limb([x, 1.17, 0], el, blue);
+    limb(el, hand, vest);
+    add(body, new THREE.SphereGeometry(0.06, 8, 6), dark, ...hand);
+  }
+  add(body, new THREE.SphereGeometry(0.135, 14, 10), skin, 0, 1.43, 0.01);
+  add(body, boxG(0.24, 0.07, 0.08, 0.02), glowM('#8fe3ff'), 0, 1.45, 0.11, false);
+  const helmet = add(body, new THREE.SphereGeometry(0.175, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), armour, 0, 1.46, -0.01);
+  helmet.scale.y = 0.95;
+  add(body, new THREE.TorusGeometry(0.168, 0.018, 5, 18).rotateX(Math.PI / 2), dark, 0, 1.44, -0.01);
   const rifle = new THREE.Group();
   rifle.position.set(0.18, 1.08, 0.18);
   body.add(rifle);
-  add(rifle, new THREE.BoxGeometry(0.07, 0.1, 0.7), gun, 0, 0, 0.2);
-  add(rifle, new THREE.BoxGeometry(0.06, 0.16, 0.08), gun, 0, -0.1, 0.05);
+  add(rifle, boxG(0.07, 0.1, 0.7), gun, 0, 0, 0.2);
+  add(rifle, boxG(0.06, 0.16, 0.08), gun, 0, -0.1, 0.05);
+  add(rifle, cylG(0.022, 0.022, 0.3, 8).rotateX(Math.PI / 2), gun, 0, 0.01, 0.66);
+  add(rifle, cylG(0.03, 0.03, 0.18, 8).rotateX(Math.PI / 2), vest, 0, 0.09, 0.14);
   const legs = [];
   for (const sx of [-0.1, 0.1]) {
     const p = new THREE.Group();
     p.position.set(sx, 0.62, 0);
     body.add(p);
-    add(p, new THREE.BoxGeometry(0.13, 0.6, 0.15), dark, 0, -0.3, 0);
+    add(p, new THREE.CapsuleGeometry(0.075, 0.24, 3, 10), blue, 0, -0.14, 0);
+    add(p, boxG(0.13, 0.09, 0.1, 0.02), armour, 0, -0.3, 0.06);
+    add(p, boxG(0.13, 0.26, 0.15, 0.03), vest, 0, -0.42, 0);
+    add(p, boxG(0.15, 0.1, 0.25, 0.03), dark, 0, -0.57, 0.04);
     legs.push(p);
   }
   return { g, body, legs, muzzle: new THREE.Vector3(0.18, 1.1, 0.62), eye: [0, 1.5, 0.05], camH: 2.0, camBack: 4.4, camSide: 0.7 };
@@ -65,67 +91,67 @@ function buildTank() {
   const g = new THREE.Group();
   const body = new THREE.Group();
   g.add(body);
-  const blue = mat('#3a7bd5'), dark = mat('#1c2530'), light = mat('#9ab6d8', { metalness: 0.5 });
-  add(body, new THREE.BoxGeometry(1.3, 0.45, 1.8), blue, 0, 0.55, 0);
-  add(body, new THREE.BoxGeometry(1.24, 0.35, 0.5), light, 0, 0.5, 0.95).rotation.x = 0.5;
+  const blue = mat('#56718f'), dark = mat('#36424f'), light = mat('#97a3ad', { metalness: 0.5 });
+  add(body, boxG(1.3, 0.45, 1.8), blue, 0, 0.55, 0);
+  add(body, boxG(1.24, 0.35, 0.5), light, 0, 0.5, 0.95).rotation.x = 0.5;
   const wheels = [];
   for (const sx of [-0.72, 0.72]) {
-    add(body, new THREE.BoxGeometry(0.34, 0.42, 2.0), dark, sx, 0.25, 0);
+    add(body, boxG(0.34, 0.42, 2.0), dark, sx, 0.25, 0);
     for (let i = 0; i < 4; i++) {
-      const w = add(body, new THREE.CylinderGeometry(0.15, 0.15, 0.36, 8).rotateZ(Math.PI / 2), light, sx, 0.2, -0.7 + i * 0.47);
-      add(w, new THREE.BoxGeometry(0.37, 0.05, 0.05), dark, 0, 0, 0, false);      // hub bar shows the spin
+      const w = add(body, cylG(0.15, 0.15, 0.36, 8).rotateZ(Math.PI / 2), light, sx, 0.2, -0.7 + i * 0.47);
+      add(w, boxG(0.37, 0.05, 0.05), dark, 0, 0, 0, false);      // hub bar shows the spin
       wheels.push(w);
     }
-    for (let i = 0; i < 9; i++) add(body, new THREE.BoxGeometry(0.36, 0.04, 0.08), dark, sx, 0.47, -0.9 + i * 0.225); // track links on top
+    for (let i = 0; i < 9; i++) add(body, boxG(0.36, 0.04, 0.08), dark, sx, 0.47, -0.9 + i * 0.225); // track links on top
   }
   const tur = new THREE.Group();
   tur.position.set(0, 0.92, -0.05);
   body.add(tur);
-  add(tur, new THREE.CylinderGeometry(0.45, 0.55, 0.36, 8), blue, 0, 0, 0);
+  add(tur, cylG(0.45, 0.55, 0.36, 8), blue, 0, 0, 0);
   const gun = new THREE.Group();
   gun.position.set(0, 0.04, 0);
   tur.add(gun);
-  add(gun, new THREE.CylinderGeometry(0.08, 0.1, 1.3, 8).rotateX(Math.PI / 2), dark, 0, 0, 0.8);
-  add(gun, new THREE.CylinderGeometry(0.12, 0.12, 0.2, 8).rotateX(Math.PI / 2), dark, 0, 0, 1.42);   // muzzle brake
-  add(gun, new THREE.CylinderGeometry(0.15, 0.15, 0.3, 8).rotateX(Math.PI / 2), light, 0, 0, 0.3);   // mantlet
+  add(gun, cylG(0.08, 0.1, 1.3, 8).rotateX(Math.PI / 2), dark, 0, 0, 0.8);
+  add(gun, cylG(0.12, 0.12, 0.2, 8).rotateX(Math.PI / 2), dark, 0, 0, 1.42);   // muzzle brake
+  add(gun, cylG(0.15, 0.15, 0.3, 8).rotateX(Math.PI / 2), light, 0, 0, 0.3);   // mantlet
   add(tur, new THREE.SphereGeometry(0.06, 6, 4), glowM('#8fe3ff'), 0.25, 0.2, 0.3, false);
   // roof machine gun on a small ring mount, commander hatch
-  add(tur, new THREE.CylinderGeometry(0.2, 0.2, 0.08, 10), dark, -0.2, 0.22, -0.15);
-  add(tur, new THREE.BoxGeometry(0.1, 0.12, 0.34), dark, -0.2, 0.34, 0.02);
-  add(tur, new THREE.CylinderGeometry(0.025, 0.025, 0.5, 6).rotateX(Math.PI / 2), dark, -0.2, 0.36, 0.4);
-  add(tur, new THREE.BoxGeometry(0.16, 0.12, 0.04), light, -0.2, 0.38, 0.14);
-  add(tur, new THREE.CylinderGeometry(0.14, 0.16, 0.06, 10), light, 0.18, 0.21, -0.25);
-  for (const sx of [-0.38, 0.38]) add(body, new THREE.BoxGeometry(0.12, 0.12, 0.4), light, sx, 0.84, -0.7);
+  add(tur, cylG(0.2, 0.2, 0.08, 10), dark, -0.2, 0.22, -0.15);
+  add(tur, boxG(0.1, 0.12, 0.34), dark, -0.2, 0.34, 0.02);
+  add(tur, cylG(0.025, 0.025, 0.5, 6).rotateX(Math.PI / 2), dark, -0.2, 0.36, 0.4);
+  add(tur, boxG(0.16, 0.12, 0.04), light, -0.2, 0.38, 0.14);
+  add(tur, cylG(0.14, 0.16, 0.06, 10), light, 0.18, 0.21, -0.25);
+  for (const sx of [-0.38, 0.38]) add(body, boxG(0.12, 0.12, 0.4), light, sx, 0.84, -0.7);
   return { g, body, tur, gun, wheels, legs: [], muzzle2: new THREE.Vector3(-0.2, 1.28, 0.6), muzzle: new THREE.Vector3(0, 0.96, 1.5), eye: [0, 1.75, -0.55], camH: 3.0, camBack: 6.0, camSide: 0 };
 }
 function buildHeli() {
   const g = new THREE.Group();
   const body = new THREE.Group();
   g.add(body);
-  const blue = mat('#3a7bd5'), dark = mat('#1c2530'), glass = mat('#8fe3ff', { metalness: 0.2, roughness: 0.1, emissive: '#1a5a7a', emissiveIntensity: 0.6 });
+  const blue = mat('#56718f'), dark = mat('#36424f'), glass = mat('#8fe3ff', { metalness: 0.2, roughness: 0.1, emissive: '#1a5a7a', emissiveIntensity: 0.6 });
   add(body, new THREE.CapsuleGeometry(0.45, 1.1, 4, 10).rotateX(Math.PI / 2), blue, 0, 0, 0);
   add(body, new THREE.SphereGeometry(0.36, 10, 8), glass, 0, 0.1, 0.72);
-  add(body, new THREE.BoxGeometry(0.16, 0.18, 1.8), blue, 0, 0.12, -1.55);
-  add(body, new THREE.BoxGeometry(0.06, 0.5, 0.3), dark, 0, 0.35, -2.4);
+  add(body, boxG(0.16, 0.18, 1.8), blue, 0, 0.12, -1.55);
+  add(body, boxG(0.06, 0.5, 0.3), dark, 0, 0.35, -2.4);
   for (const sx of [-0.55, 0.55]) {
-    add(body, new THREE.BoxGeometry(0.06, 0.06, 1.3), dark, sx, -0.55, 0);
-    add(body, new THREE.CylinderGeometry(0.1, 0.1, 0.6, 8).rotateX(Math.PI / 2), dark, sx * 1.1, -0.1, 0.2);
+    add(body, boxG(0.06, 0.06, 1.3), dark, sx, -0.55, 0);
+    add(body, cylG(0.1, 0.1, 0.6, 8).rotateX(Math.PI / 2), dark, sx * 1.1, -0.1, 0.2);
   }
   // door minigun on the right side
-  add(body, new THREE.BoxGeometry(0.08, 0.5, 0.08), dark, 0.5, -0.2, 0.25);
-  add(body, new THREE.CylinderGeometry(0.07, 0.07, 0.5, 8).rotateX(Math.PI / 2), dark, 0.56, -0.12, 0.55);
-  add(body, new THREE.BoxGeometry(0.12, 0.14, 0.22), mat('#3a3f48'), 0.56, -0.12, 0.2);
+  add(body, boxG(0.08, 0.5, 0.08), dark, 0.5, -0.2, 0.25);
+  add(body, cylG(0.07, 0.07, 0.5, 8).rotateX(Math.PI / 2), dark, 0.56, -0.12, 0.55);
+  add(body, boxG(0.12, 0.14, 0.22), mat('#3a3f48'), 0.56, -0.12, 0.2);
   const rotor = new THREE.Group();
   rotor.position.y = 0.62;
   body.add(rotor);
-  add(rotor, new THREE.BoxGeometry(3.6, 0.03, 0.18), dark, 0, 0, 0, false);
-  add(rotor, new THREE.BoxGeometry(0.18, 0.03, 3.6), dark, 0, 0, 0, false);
+  add(rotor, boxG(3.6, 0.03, 0.18), dark, 0, 0, 0, false);
+  add(rotor, boxG(0.18, 0.03, 3.6), dark, 0, 0, 0, false);
   const disc = add(rotor, new THREE.CircleGeometry(1.8, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#c8d4e0', transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }), 0, 0.02, 0, false);
   disc.renderOrder = 2;
   const tail = new THREE.Group();
   tail.position.set(0.1, 0.35, -2.4);
   body.add(tail);
-  add(tail, new THREE.BoxGeometry(0.02, 0.8, 0.08), dark, 0, 0, 0, false);
+  add(tail, boxG(0.02, 0.8, 0.08), dark, 0, 0, 0, false);
   return { g, body, rotor, tail, legs: [], muzzle2: new THREE.Vector3(0.56, -0.12, 0.85), muzzle: new THREE.Vector3(0, -0.1, 0.9), eye: [0, 0.05, 0.95], camH: 2.2, camBack: 7.0, camSide: 0 };
 }
 function buildJet() {
@@ -134,12 +160,12 @@ function buildJet() {
   const g = new THREE.Group();
   const body = new THREE.Group();
   g.add(body);
-  const blue = mat('#3a7bd5'), grey = mat('#9aa6b2', { metalness: 0.5 }), dark = mat('#1c2530'), wingM = mat('#3a7bd5', { side: THREE.DoubleSide });
+  const blue = mat('#56718f'), grey = mat('#9aa6b2', { metalness: 0.5 }), dark = mat('#36424f'), wingM = mat('#56718f', { side: THREE.DoubleSide });
   const glass = mat('#8fe3ff', { metalness: 0.2, roughness: 0.1, emissive: '#1a5a7a', emissiveIntensity: 0.6 });
-  add(body, new THREE.CylinderGeometry(0.3, 0.42, 3.4, 10).rotateX(Math.PI / 2), blue, 0, 0, -0.1);
+  add(body, cylG(0.3, 0.42, 3.4, 10).rotateX(Math.PI / 2), blue, 0, 0, -0.1);
   add(body, new THREE.ConeGeometry(0.3, 1.2, 10).rotateX(Math.PI / 2), grey, 0, 0, 2.2);
   add(body, new THREE.SphereGeometry(0.27, 12, 8), glass, 0, 0.26, 0.95).scale.set(1, 0.75, 2.0);
-  add(body, new THREE.BoxGeometry(0.5, 0.06, 1.2), dark, 0, -0.34, 0.2);                       // belly strake
+  add(body, boxG(0.5, 0.06, 1.2), dark, 0, -0.34, 0.2);                       // belly strake
   const wing = new THREE.Shape();
   wing.moveTo(0, 0.9); wing.lineTo(2.1, -0.9); wing.lineTo(2.1, -1.35); wing.lineTo(0, -1.2); wing.lineTo(0, 0.9);
   const wg = new THREE.ExtrudeGeometry(wing, { depth: 0.07, bevelEnabled: false });
@@ -147,15 +173,15 @@ function buildJet() {
   for (const sx of [-1, 1]) {
     const w = add(body, wg, wingM, 0.25 * sx, 0.02, -0.1);
     w.scale.x = sx;
-    add(body, new THREE.BoxGeometry(0.3, 0.3, 0.9), dark, sx * 0.42, -0.05, 0.5);                // intake
-    add(body, new THREE.CylinderGeometry(0.07, 0.07, 1.3, 6).rotateX(Math.PI / 2), grey, sx * 2.35, -0.02, -0.5); // wingtip missile
+    add(body, boxG(0.3, 0.3, 0.9), dark, sx * 0.42, -0.05, 0.5);                // intake
+    add(body, cylG(0.07, 0.07, 1.3, 6).rotateX(Math.PI / 2), grey, sx * 2.35, -0.02, -0.5); // wingtip missile
     add(body, new THREE.ConeGeometry(0.07, 0.25, 6).rotateX(Math.PI / 2), mat('#e8e8e8'), sx * 2.35, -0.02, 0.27);
-    const tail = add(body, new THREE.BoxGeometry(0.05, 0.9, 0.75), blue, sx * 0.38, 0.45, -1.35);
+    const tail = add(body, boxG(0.05, 0.9, 0.75), blue, sx * 0.38, 0.45, -1.35);
     tail.rotation.z = -sx * 0.3;
-    add(body, new THREE.BoxGeometry(0.9, 0.05, 0.5), blue, sx * 0.62, 0.02, -1.5);               // stabilator
+    add(body, boxG(0.9, 0.05, 0.5), blue, sx * 0.62, 0.02, -1.5);               // stabilator
     add(body, new THREE.SphereGeometry(0.05, 6, 4), glowM(sx < 0 ? '#ff3b3b' : '#3bff6a'), sx * 2.12, 0.04, -1.1, false); // nav lights
   }
-  add(body, new THREE.CylinderGeometry(0.34, 0.3, 0.3, 10).rotateX(Math.PI / 2), dark, 0, 0, -1.9);  // nozzle
+  add(body, cylG(0.34, 0.3, 0.3, 10).rotateX(Math.PI / 2), dark, 0, 0, -1.9);  // nozzle
   const flame = new THREE.Group();
   flame.position.set(0, 0, -2.05);
   body.add(flame);
@@ -163,7 +189,16 @@ function buildJet() {
   add(flame, new THREE.ConeGeometry(0.14, 0.8, 8).rotateX(-Math.PI / 2), glowM('#fff0c0'), 0, 0, -0.35, false);
   return { g, body, flame, legs: [], muzzle: new THREE.Vector3(0, -0.1, 2.6), eye: [0, 0.4, 0.9], camH: 2, camBack: 7, camSide: 0 };
 }
-const BUILD = { soldier: buildSoldier, tank: buildTank, heli: buildHeli, jet: buildJet };
+// one mesh per material and moving part: a tank was 50 draw calls
+const slim = (fn) => () => {
+  const r = fn(), keep = referenced(r);
+  r.g.traverse((o) => { if (!o.isMesh) o.userData.slim = true; });
+  const groups = [];
+  r.g.traverse((o) => { if (o.userData.slim) groups.push(o); });
+  for (const o of groups) mergeStatic(o, keep);
+  return r;
+};
+const BUILD = { soldier: slim(buildSoldier), tank: slim(buildTank), heli: slim(buildHeli), jet: slim(buildJet) };
 
 function hpBar() {
   const g = new THREE.Group();
@@ -605,7 +640,7 @@ let vmRifle = null;
 function viewModel() {
   if (vmRifle) return vmRifle;
   vmRifle = new THREE.Group();
-  const gun = mat('#2a2f36', { metalness: 0.6 }), wood = mat('#6a4a2a'), blue = mat('#3a7bd5');
+  const gun = mat('#2a2f36', { metalness: 0.6 }), wood = mat('#6a4a2a'), blue = mat('#56718f');
   add(vmRifle, new THREE.BoxGeometry(0.07, 0.09, 0.62), gun, 0, 0, -0.18, false);
   add(vmRifle, new THREE.BoxGeometry(0.06, 0.14, 0.08), gun, 0, -0.09, 0.02, false);
   add(vmRifle, new THREE.BoxGeometry(0.08, 0.1, 0.22), wood, 0, -0.02, 0.2, false);
@@ -622,7 +657,7 @@ let vmCockpit = null;
 function cockpitModel() {
   if (vmCockpit) return vmCockpit;
   vmCockpit = new THREE.Group();
-  const frame = mat('#243044', { metalness: 0.5 }), dash = mat('#151b24', { roughness: 0.8 }), trim = mat('#3a7bd5');
+  const frame = mat('#243044', { metalness: 0.5 }), dash = mat('#151b24', { roughness: 0.8 }), trim = mat('#56718f');
   add(vmCockpit, new THREE.BoxGeometry(1.7, 0.34, 0.5), dash, 0, -0.58, -0.75, false).rotation.x = -0.35;   // dashboard
   add(vmCockpit, new THREE.BoxGeometry(1.7, 0.035, 0.06), trim, 0, -0.42, -0.58, false);
   for (const sx of [-1, 1]) {

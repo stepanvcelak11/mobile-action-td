@@ -11,9 +11,9 @@ function savedLang() {
   try {
     const key = localStorage.getItem('serpentline.mode') === 'sandbox' ? 'serpentline.sandbox.v1' : 'serpentline.save.v1';
     const s = JSON.parse(localStorage.getItem(key) || 'null');
-    if (s?.settings?.lang) return s.settings.lang;
+    if (s?.settings?.lang && s.settings.v >= 2) return s.settings.lang;
   } catch { /* ignore */ }
-  return /^(cs|sk)\b/i.test(navigator.language || '') ? 'cs' : 'en';
+  return 'en';   // English is the primary language; Czech is a choice in the settings
 }
 export const lang = savedLang();
 document.documentElement.lang = lang;

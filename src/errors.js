@@ -5,7 +5,7 @@
 // Import it first in main.js (side effect only):  import './errors.js';
 import { LEADERBOARD_URL } from './daily.js';
 
-export const GAME_VERSION = 'v7';
+export const GAME_VERSION = 'v8';
 const sent = new Set();
 let budget = 5;
 

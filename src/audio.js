@@ -257,3 +257,9 @@ export function sfxAt(name, pan = 0, dist = 0, minGap = 0.035) {
   try { SOUNDS[name]?.(); } catch { /* ignore */ } finally { out = sfxBus; }
   setTimeout(() => { try { g.disconnect(); } catch { /* ignore */ } }, 2500);
 }
+
+// Leaving the app (home button, screen off) silences it; coming back resumes. Android expects this of a game.
+document.addEventListener('visibilitychange', () => {
+  if (!ctx) return;
+  (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {});
+});

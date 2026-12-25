@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#0d1117">
+  <meta name="theme-color" content="#11151a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="description" content="Serpent Line — a 3D hybrid action tower defense. Build turrets, then jump into any of them and aim it yourself.">
   <title>Serpent Line — Action Tower Defense</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="menu.css">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <script type="importmap">
@@ -27,6 +27,7 @@
   <link rel="modulepreload" href="src/bunker.js">
   <link rel="modulepreload" href="src/campaign.js">
   <link rel="modulepreload" href="src/clip.js">
+  <link rel="modulepreload" href="src/cockpit.js">
   <link rel="modulepreload" href="src/config.js">
   <link rel="modulepreload" href="src/daily.js">
   <link rel="modulepreload" href="src/effects.js">
@@ -52,6 +53,7 @@
   <link rel="modulepreload" href="src/showcase.js">
   <link rel="modulepreload" href="src/skill.js">
   <link rel="modulepreload" href="src/skinfx.js">
+  <link rel="modulepreload" href="src/surface.js">
   <link rel="modulepreload" href="src/trees.js">
   <link rel="modulepreload" href="src/treeview.js">
   <link rel="modulepreload" href="src/ui.js">
@@ -61,6 +63,11 @@
   <link rel="modulepreload" href="src/world.js">
 </head>
 <body data-theme="dark">
+  <div id="rotate" role="alert">
+    <svg viewBox="0 0 120 120" aria-hidden="true"><rect x="38" y="14" width="44" height="92" rx="9" fill="none" stroke="currentColor" stroke-width="6"/><path d="M54 95h12" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>
+    <b>Rotate your device</b>
+    <span>Serpent Line is played in landscape.</span>
+  </div>
   <div id="loader">
     <div class="ld-sky"></div>
     <div class="ld-grid"></div>
@@ -104,8 +111,17 @@
 
   <div id="top-ui">
     <div id="wave-preview"></div>
-    <div id="hint">Tap a glowing pad to build · Tap a turret to upgrade or control it</div>
+    <div id="hint">Tap a + pad to build · tap a turret to control or upgrade it</div>
     <button id="start-wave" class="btn primary">START WAVE 1</button>
+  </div>
+
+  <div id="quick" role="menu">
+    <div id="qm-name"></div>
+    <div class="qm-row">
+      <button id="qm-control" class="btn primary">CONTROL</button>
+      <button id="qm-upgrade" class="btn">UPGRADE</button>
+      <button id="qm-sell" class="btn ghost">SELL</button>
+    </div>
   </div>
 
   <div id="build-card" class="sheet">
@@ -141,30 +157,9 @@
 
   <!-- FPV HUD -->
   <div id="fpv-ui">
-    <div id="cockpit" aria-hidden="true">
-      <svg class="ck-frame" viewBox="0 0 1000 600" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="ckm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4452"/><stop offset="1" stop-color="#151a22"/></linearGradient>
-          <linearGradient id="ckd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a323e"/><stop offset="1" stop-color="#0c1016"/></linearGradient>
-        </defs>
-        <path d="M0 0H1000V46Q800 70 640 58H360Q200 70 0 46Z" fill="url(#ckm)"/>
-        <path d="M0 0V600H70L120 360Q96 150 60 46H0Z" fill="url(#ckm)"/>
-        <path d="M1000 0V600H930L880 360Q904 150 940 46H1000Z" fill="url(#ckm)"/>
-        <path d="M0 600V520Q250 470 360 478H640Q750 470 1000 520V600Z" fill="url(#ckd)"/>
-        <path d="M60 46Q96 150 120 360L70 600" fill="none" stroke="#5a6676" stroke-width="3"/>
-        <path d="M940 46Q904 150 880 360L930 600" fill="none" stroke="#5a6676" stroke-width="3"/>
-        <path d="M360 58H640" stroke="#ffb020" stroke-width="3" opacity="0.8"/>
-        <g fill="#9aa6b2"><circle cx="24" cy="20" r="5"/><circle cx="976" cy="20" r="5"/><circle cx="30" cy="580" r="5"/><circle cx="970" cy="580" r="5"/></g>
-      </svg>
-      <div class="ck-dash">
-        <div class="ck-gauge" id="ck-heat"><i></i><span>HEAT</span></div>
-        <div class="ck-screen"><b id="ck-name">TURRET</b><small id="ck-info">AUTO-TRACK OFF</small></div>
-        <div class="ck-gauge" id="ck-hp"><i></i><span>BASE</span></div>
-      </div>
-      <div class="ck-lights"><i></i><i></i><i></i></div>
-    </div>
     <div id="aim-zone"></div>
     <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><em></em></div>
+    <div id="lead" aria-hidden="true"></div>
     <div id="scope"><div class="mil"></div></div>
     <div id="rangefinder"></div>
     <div id="ramp">×1.0</div>

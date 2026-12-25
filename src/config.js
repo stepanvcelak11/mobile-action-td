@@ -310,7 +310,7 @@ export const TARGETED_ABILITIES = ['strike', 'freeze', 'nuke', 'tarpit', 'blackh
 
 // Turret skins: palette + a unique accessory model + an attack style (tracer, trail and impact colours).
 export const SKINS = {
-  factory: { name: 'Factory', rarity: 'common', price: 0, steel: '#5d6773', dark: '#2e343c', light: '#9aa6b2', acc: null, fx: null, desc: 'Standard issue.' },
+  factory: { name: 'Factory', rarity: 'common', price: 0, steel: '#6b6f6c', dark: '#3a3d3e', light: '#8f938f', acc: null, fx: null, desc: 'Standard issue.' },
   desert: { name: 'Desert Raider', rarity: 'rare', price: 80, steel: '#b89868', dark: '#6a5238', light: '#e0c898', acc: 'sandbags', fx: { tracer: '#ffd08a', trail: '#ff9a3a', spark: '#ffcc66' }, desc: 'Sandbag fort and dusty amber tracers.' },
   arctic: { name: 'Arctic Ops', rarity: 'rare', price: 80, steel: '#e6eef6', dark: '#8a9aac', light: '#ffffff', band: '#4fc3ff', acc: 'icicles', fx: { tracer: '#dff8ff', trail: '#6fd8ff', spark: '#bff0ff' }, desc: 'Snow cap, icicles and ice-blue shots.' },
   toxic: { name: 'Biohazard', rarity: 'epic', price: 160, steel: '#55703a', dark: '#2a3a1e', light: '#8fb84a', band: '#8fe04a', glow: '#8fe04a', acc: 'canisters', fx: { tracer: '#d8ff9a', trail: '#6ae04a', spark: '#8fe04a' }, desc: 'Glowing canisters, green acid shots.' },
@@ -337,16 +337,16 @@ export const RARITY_ORDER = ['common', 'rare', 'epic', 'mythic', 'legendary'];
 
 export const THEMES = {
   grass: {
-    sky: '#b9dcf0', skyTop: '#4f8fd0', fog: [70, 150], groundA: '#5d8a3a', groundB: '#7aa04a', edge: '#8a7350', hill: '#6b7a5a',
-    road: ['#6e5a3f', '#9b7a4f', '#a68457', '#7f6443'], sun: ['#fff1d6', 2.6], amb: 0.55,
-    hemi: ['#cfe6ff', '#4a5a30', 0.7], exposure: 1.05, decor: 'pine', rock: '#8d9099', fx: 'petals',
-    pools: { color: '#3f8fc0', color2: '#5fb0dd', glow: false, n: 3 }, landmark: 'windmill', flowers: true,
+    sky: '#b9dcf0', skyTop: '#4f8fd0', fog: [70, 150], groundA: '#5d7232', groundB: '#80894a', edge: '#7d6a4a', hill: '#6a6d4c',
+    road: ['#6e5a3f', '#9b7a4f', '#a68457', '#7f6443'], sun: ['#ffe9c6', 3.5], amb: 0.42,
+    hemi: ['#c4daf2', '#565230', 0.95], exposure: 1.12, decor: 'pine', rock: '#8d9099', fx: 'petals',
+    pools: { color: '#4f7f8c', color2: '#5b8d9a', glow: false, n: 3 }, landmark: 'windmill', flowers: true,
   },
   desert: {
     sky: '#f6dcb0', skyTop: '#d88a4a', fog: [55, 135], groundA: '#d6b173', groundB: '#e4c48a', edge: '#b48a55', hill: '#c28d55',
     road: ['#8e6c42', '#ae8552', '#bb925c', '#96714a'], sun: ['#ffe2b0', 2.9], amb: 0.5,
     hemi: ['#ffe9c7', '#8a6a3a', 0.6], exposure: 1.0, decor: 'cactus', rock: '#b0845a', fx: 'dust',
-    pools: { color: '#2f9fb0', color2: '#56c6d0', glow: false, n: 1 }, landmark: 'pyramids',
+    pools: { color: '#4a8a88', color2: '#5a9c98', glow: false, n: 1 }, landmark: 'pyramids',
   },
   snow: {
     sky: '#d4e2ef', skyTop: '#7fa4c8', fog: [50, 125], groundA: '#dfe8ef', groundB: '#cfdbe6', edge: '#aab6c2', hill: '#eef3f8',
@@ -355,38 +355,38 @@ export const THEMES = {
     pools: { color: '#a8d8f0', color2: '#d4f0ff', glow: false, n: 4 }, landmark: 'crystals',
   },
   canyon: {
-    sky: '#f2c89a', skyTop: '#5f86b8', fog: [60, 140], groundA: '#b8663e', groundB: '#c97a4c', edge: '#8e4c2c', hill: '#a0502c',
-    road: ['#6a3a22', '#8a5234', '#9a5e3c', '#74432a'], sun: ['#ffd9a8', 2.8], amb: 0.5,
+    sky: '#f2c89a', skyTop: '#5f86b8', fog: [60, 140], groundA: '#a8704c', groundB: '#bb8560', edge: '#80543a', hill: '#96603e',
+    road: ['#66462f', '#8a6447', '#9a7152', '#745239'], sun: ['#ffd9a8', 2.8], amb: 0.5,
     hemi: ['#ffe0c0', '#6a2a14', 0.6], exposure: 1.0, decor: 'shrub', rock: '#9a4a2a', fx: 'dust',
     landmark: 'mesas',
   },
   swamp: {
-    sky: '#a7b890', skyTop: '#4a5a40', fog: [35, 105], groundA: '#3d4a2a', groundB: '#4d5a32', edge: '#3a3222', hill: '#2e3a24',
-    road: ['#2e2a1c', '#4a4028', '#564a30', '#3c3422'], sun: ['#e6f0c0', 1.9], amb: 0.5,
+    sky: '#a7b890', skyTop: '#4a5a40', fog: [35, 105], groundA: '#56683a', groundB: '#687a44', edge: '#3a3222', hill: '#2e3a24',
+    road: ['#423a26', '#6e5e3c', '#7e6c46', '#564a30'], sun: ['#eef0cc', 2.6], amb: 0.65,
     hemi: ['#d0e0a0', '#1a2210', 0.7], exposure: 1.05, decor: 'deadtree', rock: '#4a4a3a', fx: 'spores',
     pools: { color: '#4fa02a', color2: '#8fe04a', glow: true, n: 9 }, landmark: 'mushrooms',
   },
   magma: {
-    sky: '#3a1418', skyTop: '#100608', fog: [40, 110], groundA: '#2d2427', groundB: '#3b2f2f', edge: '#4d2a1c', hill: '#1d1719',
-    road: ['#35251f', '#56392a', '#664230', '#472d22'], sun: ['#ffa27a', 1.7], amb: 0.4,
-    hemi: ['#ff8a5a', '#200808', 0.7], exposure: 1.15, decor: 'obsidian', rock: '#3a3035', fx: 'embers',
+    sky: '#7a2e22', skyTop: '#241016', fog: [40, 110], groundA: '#504c4e', groundB: '#5f585a', edge: '#7a4430', hill: '#4a3636',
+    road: ['#5a3a2c', '#8e6248', '#a87656', '#6e4836'], sun: ['#ffc4a4', 2.3], amb: 0.7,
+    hemi: ['#ffa888', '#3a2420', 0.9], exposure: 1.15, decor: 'obsidian', rock: '#6a565a', fx: 'embers',
     pools: { color: '#ff5a1a', color2: '#ffb03a', glow: true, n: 14, rim: true }, landmark: 'volcano',
   },
   neon: {
-    sky: '#1a1440', skyTop: '#05040f', fog: [45, 120], groundA: '#23232e', groundB: '#2b2b38', edge: '#3a3a4a', hill: '#1a1a24',
-    road: ['#16161e', '#2a2a36', '#34343f', '#ffd24a'], sun: ['#a0b4ff', 1.3], amb: 0.45,
-    hemi: ['#6a5aff', '#101018', 0.8], exposure: 1.2, decor: 'lamp', rock: '#3a3a48', fx: 'rain',
+    sky: '#2a2060', skyTop: '#05040f', fog: [45, 120], groundA: '#4a4a50', groundB: '#57575e', edge: '#62626c', hill: '#3a3a4c',
+    road: ['#1c1d28', '#343647', '#454860', '#ffd24a'], sun: ['#c4ccff', 1.9], amb: 0.8,
+    hemi: ['#a79cff', '#2a2440', 1.0], exposure: 1.2, decor: 'lamp', rock: '#6a6c88', fx: 'rain',
     pools: { color: '#3aa0ff', color2: '#ff3d9f', glow: true, n: 5 }, landmark: 'city', stars: true,
   },
   // Season 2
   jungle: {
-    sky: '#bfe3c8', skyTop: '#3f8f6a', fog: [48, 125], groundA: '#3f7a3a', groundB: '#57924a', edge: '#6a5a3a', hill: '#4a6a3a',
+    sky: '#bfe3c8', skyTop: '#3f8f6a', fog: [48, 125], groundA: '#465c2c', groundB: '#5d6e38', edge: '#6a5a3a', hill: '#4a6a3a',
     road: ['#5e4a30', '#7f6440', '#8c7048', '#6e5636'], sun: ['#fff0c8', 2.4], amb: 0.55,
     hemi: ['#d8f0d0', '#2a4a20', 0.75], exposure: 1.05, decor: 'pine', rock: '#6a7a6a', fx: 'spores',
     pools: { color: '#3f9f8a', color2: '#6fc4a8', glow: false, n: 4 }, landmark: 'mushrooms', flowers: true,
   },
   coast: {
-    sky: '#aee0ff', skyTop: '#3f9fe0', fog: [55, 140], groundA: '#7aa84a', groundB: '#94bc5a', edge: '#c8b27a', hill: '#6a9a4a',
+    sky: '#aee0ff', skyTop: '#3f9fe0', fog: [55, 140], groundA: '#74803f', groundB: '#928f55', edge: '#c8b27a', hill: '#6a9a4a',
     road: ['#8e7a52', '#b89a66', '#c4a672', '#9a8058'], sun: ['#fff4d8', 2.8], amb: 0.6,
     hemi: ['#e0f4ff', '#4a6a30', 0.8], exposure: 1.08, decor: 'pine', rock: '#9aa0a6', fx: 'petals',
     pools: { color: '#3aa8e0', color2: '#6ad0ff', glow: false, n: 2 }, landmark: 'windmill', flowers: true,
@@ -400,14 +400,14 @@ export const THEMES = {
     canal: ['#e6f2f8', '#a8dcf0', '#4aa0d0', '#2a6ea8'], floes: true,
   },
   volcanic: {
-    sky: '#c89a82', skyTop: '#4a3a4a', fog: [45, 120], groundA: '#3e3a34', groundB: '#4d5a3a', edge: '#2a2420', hill: '#2e2a28',
-    road: ['#2a2622', '#4a4038', '#584c42', '#3a332c'], sun: ['#ffd0a0', 2.3], amb: 0.5,
+    sky: '#c89a82', skyTop: '#4a3a4a', fog: [45, 120], groundA: '#5a5448', groundB: '#647446', edge: '#2a2420', hill: '#2e2a28',
+    road: ['#3a342e', '#75665a', '#887868', '#50463c'], sun: ['#ffd8b0', 3.1], amb: 0.7,
     hemi: ['#ffc8a0', '#2a1a14', 0.7], exposure: 1.05, decor: 'palm', rock: '#3a3632', fx: 'embers',
     pools: { color: '#ff5a1a', color2: '#ffb03a', glow: true, n: 5, rim: true }, landmark: 'island',
   },
   storm: {
-    sky: '#6a7a8a', skyTop: '#2a3444', fog: [40, 110], groundA: '#4a5a4a', groundB: '#566656', edge: '#3a3a34', hill: '#44504a',
-    road: ['#3a3a3a', '#555552', '#5f5f5a', '#8a8a80'], sun: ['#c8d4ff', 1.7], amb: 0.5,
+    sky: '#6a7a8a', skyTop: '#2a3444', fog: [40, 110], groundA: '#5a6e5a', groundB: '#687c66', edge: '#3a3a34', hill: '#44504a',
+    road: ['#3a3a3a', '#555552', '#5f5f5a', '#8a8a80'], sun: ['#c8d4ff', 1.7], amb: 0.75,
     hemi: ['#9aaacc', '#1a2020', 0.7], exposure: 1.1, decor: 'deadtree', rock: '#5a606a', fx: 'rain',
     pools: { color: '#2a4a6a', color2: '#4a7a9a', glow: false, n: 3 }, landmark: 'mesas',
   },

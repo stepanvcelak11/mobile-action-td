@@ -1,5 +1,17 @@
 // Generated from the English strings of the game (C1) — English text → Czech. Numbers in `pat` are '#'.
 export default {
+  "CONTROL": "OVLÁDAT",
+  "Rotate your device": "Otoč zařízení",
+  "Serpent Line is played in landscape.": "Serpent Line se hraje na šířku.",
+  "UPGRADE": "VYLEPŠIT",
+  "REFUND": "VRÁTIT",
+  "Tap a turret, then CONTROL · double-tap to jump straight in": "Ťukni na věž a dej OVLÁDAT · dvojí ťuknutí tě přenese rovnou dovnitř",
+  "Tap a + pad to build · tap a turret to control or upgrade it": "Ťukni na + a stav · ťukni na věž a ovládej ji nebo vylepši",
+  "Tap a + pad to build a turret!": "Ťukni na + a postav věž!",
+  "Tap a + pad next to the road to build your first turret.": "Ťukni na + u cesty a postav první věž.",
+  "Now the fun part: tap your turret, then CONTROL, and aim it yourself!": "Teď to nejlepší: ťukni na věž, dej OVLÁDAT a miř sám!",
+  "Drag anywhere on the left to aim, hold FIRE. Lead moving targets with the yellow marker. Headshots deal ×2!": "Táhni vlevo a miř, drž FIRE. Žlutá značka ukazuje, kam střílet na pohyblivý cíl. Zásah do hlavy dává ×2!",
+
 "exact": {
 "% crit": "% krit.",
 "% range": "% dostřel",

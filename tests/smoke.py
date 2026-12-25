@@ -2,7 +2,7 @@
 
 Usage: python tests/smoke.py [base_url]   (default http://127.0.0.1:8765/)
        python tests/smoke.py --dir [folder]  serve files straight from disk (no web server needed)
-Runs in landscape and portrait phone viewports with touch. Exits 1 on any failure or page error.
+Plays in phone and tablet landscape with touch; held upright, the game must ask to be rotated. Exits 1 on any failure or page error.
 """
 import mimetypes
 import os
@@ -54,6 +54,8 @@ def run(p, name, w, h):
     check(pg.evaluate("document.querySelector('link[rel=manifest]') !== null"), f'{name}: manifest linked')
 
     g = 'window.__game'
+    shown = "getComputedStyle(document.getElementById('rotate')).display !== 'none'"
+    check(not pg.evaluate(shown), f'{name}: no rotate screen in landscape')
     pg.evaluate(f"{g}.startMap('valley', 'campaign')")
     pg.wait_for_function(f"{g}.G.view !== 'MENU'", timeout=15000)
     time.sleep(1.5)
@@ -70,14 +72,14 @@ def run(p, name, w, h):
         pg.touchscreen.tap(pos['x'], pos['y'])
         time.sleep(0.6)
         try:
-            pg.click('#build-confirm', timeout=3000)
+            pg.click('#build-confirm', timeout=20000)  # software rendering: a click can take seconds
             built += 1
         except Exception:
             pass
         time.sleep(0.4)
     check(built >= 1 and pg.evaluate(f'{g}.G.gold') < gold0, f'{name}: built {built} turret(s) by touch')
 
-    pg.click('#start-wave', timeout=5000)
+    pg.click('#start-wave', timeout=20000)
     pg.wait_for_function(f"{g}.G.state === 'WAVE_IN_PROGRESS'", timeout=5000)
     check(True, f'{name}: wave started')
     pg.evaluate(f'{g}.G.timeScale = 3')
@@ -100,6 +102,15 @@ def run(p, name, w, h):
     info = pg.evaluate(f'{g}.info()')
     check(info['calls'] > 0, f"{name}: rendering ({info['calls']} draw calls)")
 
+    # turned upright mid-battle: the rotate screen covers the game and the battle pauses; and back
+    pg.set_viewport_size({'width': h, 'height': w})
+    pg.wait_for_function(f"{shown} && {g}.G.paused", timeout=10000)
+    check(pg.evaluate("document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('#rotate') !== null"), f'{name}: upright shows the rotate screen, battle paused')
+    pg.set_viewport_size({'width': w, 'height': h})
+    pg.wait_for_function(f"!({shown})", timeout=10000)
+    pg.click('#p-resume', timeout=20000)
+    check(not pg.evaluate(f'{g}.G.paused'), f'{name}: battle resumes in landscape')
+
     real = [e for e in errs if 'favicon' not in e]
     check(not real, f'{name}: no page errors' + ('' if not real else ' → ' + ' | '.join(real[:5])))
     b.close()
@@ -107,7 +118,7 @@ def run(p, name, w, h):
 
 with sync_playwright() as p:
     run(p, 'landscape', 844, 390)
-    run(p, 'portrait', 390, 844)
+    run(p, 'tablet', 1180, 820)
 
 print(f'\n{len(fails)} failure(s)')
 sys.exit(1 if fails else 0)

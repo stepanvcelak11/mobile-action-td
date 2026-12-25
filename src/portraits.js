@@ -65,7 +65,7 @@ export function turretPortrait(type, skin = 'factory') {
   const t = createTurret(type, TURRETS[type].color, skin);
   t.yawG.rotation.y = 0.5;
   t.pitchG.rotation.x = -0.25;
-  const url = shoot(t.root, 2.4, new THREE.Vector3(0, 1.45, 0.3), -0.9, 0.32);
+  const url = shoot(t.root, 2.75, new THREE.Vector3(0, 1.38, 0.3), -0.9, 0.32);
   cache.set(key, url);
   return url;
 }
