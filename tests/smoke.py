@@ -105,6 +105,15 @@ def run(p, name, w, h):
         time.sleep(0.15)
     time.sleep(6)
     check(pg.evaluate(f'{g}.G.kills || 0') >= kills_before, f'{name}: game keeps running in FPV')
+    # a priority target calls the player back into a turret
+    pg.evaluate(f"{g}.exitFPV()")
+    pg.wait_for_function(f"{g}.G.view === 'TOP'", timeout=15000)
+    pg.evaluate(f"{g}.G.state === 'WAVE_IN_PROGRESS' || {g}.startWave()")
+    pg.evaluate(f"{g}.spawnEnemy('heavy'); {g}.markPriority({g}.G.enemies[{g}.G.enemies.length - 1])")
+    pg.wait_for_selector('#priority.show', timeout=15000)
+    pg.evaluate("document.getElementById('priority').click()")
+    pg.wait_for_function(f"{g}.G.view === 'FPV'", timeout=15000)
+    check(True, f'{name}: priority target button jumps into a turret')
     info = pg.evaluate(f'{g}.info()')
     check(info['calls'] > 0, f"{name}: rendering ({info['calls']} draw calls)")
 

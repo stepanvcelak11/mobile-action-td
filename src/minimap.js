@@ -94,8 +94,8 @@ function draw() {
     if (!e.alive || e.buried) continue;
     const [a, b] = px(e.group.position.x, e.group.position.z, W);
     const boss = e.type === 'boss';
-    ctx.fillStyle = boss ? '#ff3dff' : e.def.air ? '#8fd0ff' : '#ff4a3a';
-    ctx.beginPath(); ctx.arc(a, b, (boss ? 3.6 : 1.8) * dpr, 0, 7); ctx.fill();
+    ctx.fillStyle = e.priority ? '#ffb52e' : boss ? '#ff3dff' : e.def.air ? '#8fd0ff' : '#ff4a3a';
+    ctx.beginPath(); ctx.arc(a, b, (boss || e.priority ? 3.6 : 1.8) * dpr, 0, 7); ctx.fill();
     if (Math.hypot(e.group.position.x - bp.x, e.group.position.z - bp.z) < 14) danger = true;
   }
   box.classList.toggle('danger', danger && Math.floor(now / 400) % 2 === 0);

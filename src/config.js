@@ -12,127 +12,127 @@ export const TURRETS = {
     name: 'Twin Cannon', rarity: 'common', cost: 100, unlockTP: 0, color: '#f0a020',
     desc: 'Balanced twin shells. Reliable all-rounder.',
     range: 11.5, interval: 1.2, damage: 12, shots: 2, speed: 55, kind: 'shell',
-    manual: { interval: 0.5, damage: 17, heat: 12, speed: 120 }, fov: 75,
+    manual: { interval: 0.5, damage: 34, heat: 12, speed: 120 }, fov: 75,
   },
   gatling: {
     name: 'Gatling', rarity: 'common', cost: 120, unlockTP: 0, color: '#46d46a',
     desc: 'Shreds swarms and drones at short range.',
     range: 9, interval: 0.14, damage: 4.4, shots: 1, speed: 75, kind: 'bullet', spread: 0.035,
-    manual: { interval: 0.1, damage: 5, heat: 2.4, speed: 130 }, fov: 75,
+    manual: { interval: 0.1, damage: 8.5, heat: 2.4, speed: 130 }, fov: 75,
   },
   sniper: {
     name: 'Sniper', rarity: 'common', cost: 150, unlockTP: 0, color: '#e8e0c8',
     desc: 'Huge range. Manual shots drop and fly — lead your target. Weak points ×3.',
     range: 26, interval: 2.4, damage: 60, shots: 1, speed: 160, kind: 'sniper', target: 'strong', weakBonus: 1.25,
-    manual: { interval: 1.3, damage: 150, heat: 22, speed: 150, gravity: 18 }, fov: 20, scope: true,
+    manual: { interval: 1.3, damage: 225, heat: 22, speed: 150, gravity: 18 }, fov: 20, scope: true,
   },
   cryo: {
     name: 'Cryo Lance', rarity: 'common', cost: 150, unlockTP: 2, color: '#8fe3ff',
     desc: 'Ice shards that slow enemies. Upgrades freeze and shatter.',
     range: 10, interval: 1.0, damage: 13.2, shots: 1, speed: 45, kind: 'shard', slow: 0.45,
-    manual: { interval: 0.35, damage: 16.5, heat: 8, speed: 90 }, fov: 75,
+    manual: { interval: 0.35, damage: 28.1, heat: 8, speed: 90 }, fov: 75,
   },
   flame: {
     name: 'Flamethrower', rarity: 'common', cost: 160, unlockTP: 3, color: '#ff7a1a',
     desc: 'Short-range cone that sets everything on fire.',
     range: 6.5, interval: 0.1, damage: 2.8, shots: 1, kind: 'flame', burn: 5, cone: 0.35,
-    manual: { interval: 0.1, damage: 5.5, heat: 2.2 }, fov: 75,
+    manual: { interval: 0.1, damage: 8.8, heat: 2.2 }, fov: 75,
   },
   rocket: {
     name: 'Rocket Pod', rarity: 'rare', cost: 175, unlockTP: 4, color: '#ff4a3a',
     desc: 'Long-range homing rockets with splash damage. Hits air.',
     range: 15, interval: 2.6, damage: 30, shots: 2, speed: 22, kind: 'rocket', splash: 3.0, homing: 3.5,
-    manual: { interval: 1.0, damage: 55, heat: 20, speed: 42, splash: 3.2 }, fov: 75,
+    manual: { interval: 1.0, damage: 63.2, heat: 20, speed: 42, splash: 3.2 }, fov: 75,
   },
   mortar: {
     name: 'Mortar', rarity: 'common', cost: 190, unlockTP: 5, color: '#b0a070',
     desc: 'Lobbed shells with a big blast. Ground only — aim ahead of the target.',
     range: 21, minRange: 4, interval: 3.0, damage: 48, shots: 1, kind: 'mortar', splash: 3.4, groundOnly: true,
-    manual: { interval: 1.5, damage: 80, heat: 20, splash: 3.6 }, fov: 70,
+    manual: { interval: 1.5, damage: 128, heat: 20, splash: 3.6 }, fov: 70,
   },
   tesla: {
     name: 'Tesla Coil', rarity: 'rare', cost: 200, unlockTP: 6, color: '#b46bff',
     desc: 'Lightning chains between enemies and slows them.',
     range: 8.5, interval: 0.9, damage: 20, shots: 1, kind: 'zap', chain: 3, slow: 0.45,
-    manual: { interval: 0.6, damage: 26, heat: 14, chain: 3 }, fov: 75,
+    manual: { interval: 0.6, damage: 46.8, heat: 14, chain: 3 }, fov: 75,
   },
   laser: {
     name: 'Laser', rarity: 'epic', cost: 220, unlockTP: 7, color: '#ff3d7f',
     desc: 'Continuous beam that ramps up the longer it stays on one target.',
     range: 12, interval: 0.1, damage: 2.7, shots: 1, kind: 'laser', ramp: 1.5,
-    manual: { interval: 0.1, damage: 4, heat: 1.6 }, fov: 75,
+    manual: { interval: 0.1, damage: 8.8, heat: 1.6 }, fov: 75,
   },
   rail: {
     name: 'Railgun', rarity: 'mythic', cost: 250, unlockTP: 8, color: '#4fc3ff',
     desc: 'Pierces every enemy in a line. Zoom scope in FPV.',
     range: 22, interval: 3.0, damage: 130, shots: 1, kind: 'rail', target: 'strong',
-    manual: { interval: 2.0, damage: 160, heat: 34 }, fov: 42, scope: true,
+    manual: { interval: 2.0, damage: 304, heat: 34 }, fov: 42, scope: true,
   },
   scatter: {
     name: 'Scatter Cannon', rarity: 'common', cost: 140, unlockTP: 3, color: '#ffa05a',
     desc: 'A shotgun: 7 pellets per blast. Devastating up close, weak far away.',
     range: 7.5, interval: 1.1, damage: 7.5, shots: 7, speed: 60, kind: 'bullet', spread: 0.12,
-    manual: { interval: 0.55, damage: 8, heat: 14, speed: 110, pellets: 7 }, fov: 80,
+    manual: { interval: 0.55, damage: 13.6, heat: 14, speed: 110, pellets: 7 }, fov: 80,
   },
   venom: {
     name: 'Venom Sprayer', rarity: 'rare', cost: 160, unlockTP: 4, color: '#7fe04a',
     desc: 'Toxic globs: poison damage over time plus a slow. Stack it on tough enemies.',
     range: 10, interval: 0.9, damage: 8.8, shots: 1, speed: 40, kind: 'venom', burn: 11, slow: 0.25,
-    manual: { interval: 0.3, damage: 10.5, heat: 7, speed: 70 }, fov: 78,
+    manual: { interval: 0.3, damage: 18.9, heat: 7, speed: 70 }, fov: 78,
   },
   bouncer: {
     name: 'Grenadier', rarity: 'rare', cost: 170, unlockTP: 5, color: '#c8a040',
     desc: 'Fast lobbed grenades with a small blast. Ground only — lead the target.',
     range: 13, minRange: 3, interval: 1.2, damage: 32, shots: 1, kind: 'mortar', splash: 2.2, groundOnly: true, lob: 0.6,
-    manual: { interval: 0.7, damage: 34, heat: 12, splash: 2.4 }, fov: 75,
+    manual: { interval: 0.7, damage: 54.4, heat: 12, splash: 2.4 }, fov: 75,
   },
   harpoon: {
     name: 'Harpoon', rarity: 'rare', cost: 200, unlockTP: 6, color: '#5aa0c8',
     desc: 'A heavy spear that pierces enemies and pins them (big slow).',
     range: 16, interval: 2.2, damage: 44, shots: 1, speed: 70, kind: 'harpoon', pierce: 2, slow: 0.6, target: 'strong',
-    manual: { interval: 1.2, damage: 90, heat: 20, speed: 90 }, fov: 70,
+    manual: { interval: 1.2, damage: 153, heat: 20, speed: 90 }, fov: 70,
   },
   minelayer: {
     name: 'Tesla Mine Layer', rarity: 'epic', cost: 190, unlockTP: 7, color: '#7affd8',
     desc: 'Lays tesla mines on the road ahead of the enemies. A mine zaps the first walker that steps on it, chains to 2 more and stuns them. Up to 4 mines per turret. Manual: drop a mine where you aim.',
     range: 14, interval: 2.4, damage: 70, shots: 1, kind: 'mine', chain: 2, stun: 0.6, groundOnly: true, mines: 4,
-    manual: { interval: 0.8, damage: 80, heat: 16 }, fov: 75,
+    manual: { interval: 0.8, damage: 112, heat: 16 }, fov: 75,
   },
   sonic: {
     name: 'Sonic Emitter', rarity: 'epic', cost: 210, unlockTP: 7, color: '#ff66cc',
     desc: 'Shockwave pulses hit every enemy around it and stagger them. Manual: aimed sonic blast.',
     range: 7.5, interval: 1.6, damage: 16, shots: 1, kind: 'pulse', slow: 0.3, stun: 0.1,
-    manual: { interval: 0.8, damage: 30, heat: 14 }, fov: 80,
+    manual: { interval: 0.8, damage: 51, heat: 14 }, fov: 80,
   },
   plasma: {
     name: 'Plasma Orb', rarity: 'epic', cost: 230, unlockTP: 8, color: '#6af0ff',
     desc: 'Slow plasma orbs that burn through everything in their path.',
     range: 14, interval: 1.8, damage: 56, shots: 1, speed: 14, kind: 'orb', pierce: 99,
-    manual: { interval: 1.0, damage: 52, heat: 18, speed: 22 }, fov: 75,
+    manual: { interval: 1.0, damage: 98.8, heat: 18, speed: 22 }, fov: 75,
   },
   storm: {
     name: 'Storm Spire', rarity: 'epic', cost: 240, unlockTP: 9, color: '#9ab0ff',
     desc: 'Calls lightning from the sky onto enemies anywhere in range.',
     range: 18, interval: 2.0, damage: 48, shots: 1, kind: 'zap', sky: true, chain: 2,
-    manual: { interval: 0.9, damage: 63.2, heat: 18, chain: 2 }, fov: 75,
+    manual: { interval: 0.9, damage: 94.8, heat: 18, chain: 2 }, fov: 75,
   },
   silo: {
     name: 'Hellfire Silo', rarity: 'mythic', cost: 260, unlockTP: 10, color: '#ff5a3a',
     desc: 'Vertical missile salvos that hunt the toughest enemy on the field.',
     range: 24, interval: 3.2, damage: 50, shots: 3, speed: 20, kind: 'rocket', splash: 2.6, homing: 6, silo: true, target: 'strong',
-    manual: { interval: 1.4, damage: 80, heat: 24, speed: 34, splash: 2.8 }, fov: 75,
+    manual: { interval: 1.4, damage: 128, heat: 24, speed: 34, splash: 2.8 }, fov: 75,
   },
   prism: {
     name: 'Prism Tower', rarity: 'legendary', cost: 260, unlockTP: 10, color: '#ffe066',
     desc: 'Refracted beams hit three enemies at once and ramp up.',
     range: 11, interval: 0.1, damage: 2.7, shots: 1, kind: 'laser', ramp: 1.0, beams: 2,
-    manual: { interval: 0.1, damage: 4.2, heat: 1.8 }, fov: 75,
+    manual: { interval: 0.1, damage: 7.6, heat: 1.8 }, fov: 75,
   },
   howitzer: {
     name: 'Howitzer', rarity: 'legendary', cost: 280, unlockTP: 11, color: '#8a9a6a',
     desc: 'Extreme-range artillery with a huge blast. Ground only — shells take a while to land.',
     range: 32, minRange: 8, interval: 4.2, damage: 175, shots: 1, kind: 'mortar', splash: 4.6, groundOnly: true, lob: 1.4,
-    manual: { interval: 2.2, damage: 204, heat: 30, splash: 5 }, fov: 65,
+    manual: { interval: 2.2, damage: 306, heat: 30, splash: 5 }, fov: 65,
   },
   // Army towers (src/army.js): they deploy units instead of shooting. interval = seconds between
   // squads, damage/range scale the units, shots = squad size bonus from upgrades.
@@ -140,25 +140,25 @@ export const TURRETS = {
     name: 'Barracks', rarity: 'rare', cost: 150, unlockTP: 6, color: '#5a8ad8',
     desc: 'Sends riflemen down the road. They block enemies and fight. Fire to drop a squad where you aim, or take control of a soldier.',
     range: 12, interval: 11, damage: 10, shots: 1, kind: 'deploy', unit: 'soldier',
-    manual: { interval: 0.6, damage: 10, heat: 12 }, fov: 80,
+    manual: { interval: 0.6, damage: 16, heat: 12 }, fov: 80,
   },
   factory: {
     name: 'Tank Factory', rarity: 'mythic', cost: 260, unlockTP: 10, color: '#4a7ab8',
     desc: 'Builds light tanks that hold the road and shell groups. Fire to drop a tank, or drive one yourself.',
     range: 14, interval: 16, damage: 50, shots: 1, kind: 'deploy', unit: 'tank',
-    manual: { interval: 0.6, damage: 50, heat: 12 }, fov: 80,
+    manual: { interval: 0.6, damage: 65, heat: 12 }, fov: 80,
   },
   carrier: {
     name: 'Carrier', rarity: 'mythic', cost: 320, unlockTP: 11, color: '#6a8ab8',
     desc: 'A small aircraft carrier that launches jets. They sweep the whole map and hit flyers and ships. Fire to send them where you aim, or fly one yourself.',
     range: 18, interval: 20, damage: 30, shots: 1, kind: 'deploy', unit: 'jet',
-    manual: { interval: 0.6, damage: 30, heat: 12 }, fov: 80,
+    manual: { interval: 0.6, damage: 48, heat: 12 }, fov: 80,
   },
   helipad: {
     name: 'Helipad', rarity: 'epic', cost: 240, unlockTP: 9, color: '#6ab0e8',
     desc: 'Launches gunships that circle the fight and fire rockets — they hit flyers too. Fire to send them where you aim, or fly one.',
     range: 15, interval: 16, damage: 24, shots: 1, kind: 'deploy', unit: 'heli',
-    manual: { interval: 0.6, damage: 24, heat: 12 }, fov: 80,
+    manual: { interval: 0.6, damage: 38.4, heat: 12 }, fov: 80,
   },
 };
 export const TURRET_ORDER = ['cannon', 'gatling', 'sniper', 'scatter', 'cryo', 'venom', 'flame', 'bouncer', 'rocket', 'harpoon', 'minelayer', 'mortar', 'sonic', 'tesla', 'plasma', 'laser', 'storm', 'rail', 'silo', 'prism', 'howitzer', 'barracks', 'helipad', 'factory', 'carrier'];
@@ -427,12 +427,12 @@ export const MAPS = [
   },
   {
     id: 'dunes', name: 'Dune Sea', sub: 'A long zig-zag through the sand.', theme: 'desert',
-    waves: 10, bosses: [5, 10], hpScale: 1.1, intro: 1,
+    waves: 10, bosses: [5, 10], hpScale: 1.2, intro: 1,
     roads: [[[-28, 15], [-20, 5], [-24, -6], [-14, -15], [-4, -8], [-6, 4], [2, 13], [12, 8], [10, -4], [16, -14], [24, -8], [25, 4], [20, 12]]],
   },
   {
     id: 'frost', name: 'Frostbite Pass', sub: 'Two roads merge before your base.', theme: 'snow',
-    waves: 12, bosses: [6, 12], hpScale: 1.1, intro: 2,
+    waves: 12, bosses: [6, 12], hpScale: 1.35, intro: 2,
     roads: [
       [[-28, -17], [-20, -10], [-27, -4], [-14, -5], [-10, -15], [0, -16], [4, -8], [-2, -3], [8, -1], [16, 0], [24, 0]],
       [[-28, 17], [-20, 10], [-27, 4], [-14, 5], [-10, 15], [0, 16], [4, 8], [-2, 3], [8, 1], [16, 0], [24, 0]],
@@ -440,12 +440,12 @@ export const MAPS = [
   },
   {
     id: 'canyon', name: 'Red Canyon', sub: 'Tight switchbacks between the mesas.', theme: 'canyon',
-    waves: 12, bosses: [6, 12], hpScale: 1.35, intro: 3,
+    waves: 12, bosses: [6, 12], hpScale: 1.7, intro: 3,
     roads: [[[-28, 0], [-20, -12], [-10, -4], [-14, 10], [-2, 15], [4, 2], [0, -12], [12, -16], [20, -6], [12, 6], [20, 14], [26, 8]]],
   },
   {
     id: 'swamp', name: 'Toxic Swamp', sub: 'Two long roads through the bog. Phantoms lurk.', theme: 'swamp',
-    waves: 14, bosses: [8, 14], hpScale: 1.15, intro: 4, budget: 0.88, startBonus: 60,
+    waves: 14, bosses: [8, 14], hpScale: 1.35, intro: 4, budget: 0.88, startBonus: 60,
     roads: [
       [[-28, -17], [-14, -10], [-22, -2], [-8, 2], [-4, -10], [8, -14], [10, -4], [20, -4], [24, 4]],
       [[-28, 17], [-12, 16], [-18, 8], [-4, 10], [6, 16], [12, 8], [8, 2], [18, 2], [24, 4]],
@@ -453,12 +453,12 @@ export const MAPS = [
   },
   {
     id: 'magma', name: 'Magma Core', sub: 'A spiral into the volcano. Bosses everywhere.', theme: 'magma',
-    waves: 15, bosses: [5, 10, 15], hpScale: 1.42, intro: 5,
+    waves: 15, bosses: [5, 10, 15], hpScale: 1.7, intro: 5,
     roads: [[[-28, -17], [-10, -17], [10, -17], [24, -13], [26, 0], [22, 13], [6, 17], [-12, 17], [-24, 10], [-24, -4], [-14, -8], [2, -8], [12, -2], [10, 7], [-2, 8], [-8, 2]]],
   },
   {
     id: 'neon', name: 'Neon Ruins', sub: 'Night assault on a ruined city. Three gates, one base.', theme: 'neon',
-    waves: 18, bosses: [8, 13, 18], hpScale: 1.0, intro: 6, budget: 0.56, startBonus: 80,
+    waves: 18, bosses: [8, 13, 18], hpScale: 0.88, intro: 6, budget: 0.56, startBonus: 80,
     roads: [
       [[-28, -17], [-16, -17], [-16, -10], [-25, -10], [-25, -3], [-12, -3], [-8, -10], [-2, -6], [2, 0]],
       [[-28, 17], [-16, 17], [-16, 10], [-25, 10], [-25, 3], [-12, 3], [-8, 10], [-2, 6], [2, 0]],
@@ -476,12 +476,12 @@ export const MAPS = [
   },
   {
     id: 'storm', name: 'Storm Coast', sub: 'Rain, lightning and a long cliff road. The season finale.', theme: 'storm', season: 2,
-    waves: 20, bosses: [9, 15, 20], hpScale: 1.5, intro: 8, budget: 0.9,
+    waves: 20, bosses: [9, 15, 20], hpScale: 2, intro: 8, budget: 0.9,
     roads: [[[-28, 0], [-20, -12], [-8, -15], [0, -6], [-8, 2], [-16, 8], [-10, 15], [2, 14], [8, 4], [16, -6], [24, -14], [26, -2], [20, 8], [26, 15]]],
   },
   {
     id: 'harbor', name: 'Iron Harbor', sub: 'A road and a canal meet at the harbor. Warships shell your base from the water.', theme: 'coast', season: 2,
-    waves: 16, bosses: [8, 16], hpScale: 1.3, intro: 8, budget: 0.85, water: [1],
+    waves: 16, bosses: [8, 16], hpScale: 1.15, intro: 8, budget: 0.85, water: [1],
     roads: [
       [[-28, -14], [-16, -9], [-18, 1], [-6, 3], [2, -6], [12, -10], [20, -4], [24, 0]],
       [[-28, 13], [-16, 15], [-4, 12], [6, 14], [14, 10], [20, 5], [24, 1]],
@@ -490,7 +490,7 @@ export const MAPS = [
   // Season 3 · Fire and Ice
   {
     id: 'frozen', name: 'Frozen Harbor', sub: 'An icebreaker lane through the floes and a switchback road on the shore. Ships and walkers at once.', theme: 'ice', season: 3,
-    waves: 16, bosses: [8, 16], hpScale: 1.35, intro: 9, budget: 0.85, water: [1],
+    waves: 16, bosses: [8, 16], hpScale: 1.7, intro: 9, budget: 0.85, water: [1],
     roads: [
       [[-28, -15], [-18, -8], [-24, 0], [-12, 2], [-8, -10], [2, -14], [6, -4], [14, -8], [20, -2], [24, 0]],
       [[-28, 15], [-18, 12], [-8, 16], [2, 10], [10, 14], [18, 8], [24, 1]],
@@ -498,7 +498,7 @@ export const MAPS = [
   },
   {
     id: 'volcano', name: 'Volcano Island', sub: 'Two roads cross a river of lava on narrow bridges. The island is erupting.', theme: 'volcanic', season: 3,
-    waves: 18, bosses: [9, 18], hpScale: 1.45, intro: 10, budget: 0.85,
+    waves: 18, bosses: [9, 18], hpScale: 1.1, intro: 10, budget: 0.85,
     roads: [
       [[-28, -12], [-18, -16], [-8, -10], [-2, -15], [8, -10], [6, -3], [14, -2], [24, 0]],
       [[-28, 12], [-18, 16], [-10, 8], [-2, 13], [8, 10], [14, 4], [24, 0]],

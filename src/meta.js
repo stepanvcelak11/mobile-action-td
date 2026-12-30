@@ -618,11 +618,12 @@ export function selectSkin(type, id) {
 export const skinOf = (type) => (P.skins[P.skinSel[type]] ? P.skinSel[type] : 'factory');
 
 /* ---------------------------------------------------------- match rewards */
-export function matchRewards({ won, stars, waves, mapIndex, kills, mode }) {
+export function matchRewards({ won, stars, waves, mapIndex, kills, mode, manual = 0, priority = 0 }) {
   const trophies = mode === 'endless'
     ? Math.round(waves / 2)
     : won ? 10 + 5 * stars + 3 * mapIndex : -Math.min(P.trophies, 4);
-  const coins = Math.round(kills * 0.8 + waves * 6 + (won ? 60 + stars * 30 + mapIndex * 15 : 0));
+  const gunner = Math.min(120, manual) + priority * 15;      // enemies you shot yourself pay extra
+  const coins = Math.round(kills * 0.8 + waves * 6 + (won ? 60 + stars * 30 + mapIndex * 15 : 0)) + gunner;
   const passXp = 25 + waves * 4 + (won ? stars * 20 : 0);
   const chest = !won ? (waves >= 3 ? 'wood' : null) : stars === 3 || mapIndex >= 4 ? 'gold' : 'iron';
   P.trophies = Math.max(0, P.trophies + trophies);
@@ -634,5 +635,5 @@ export function matchRewards({ won, stars, waves, mapIndex, kills, mode }) {
     if (slot < 0) { overflow = CHESTS[chest].coins[0]; P.coins += overflow; }
   }
   save();
-  return { trophies, coins, passXp, chest, slot, overflow };
+  return { trophies, coins, gunner, passXp, chest, slot, overflow };
 }

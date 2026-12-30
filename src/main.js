@@ -21,7 +21,7 @@ import { GADGETS, STAR_POWERS, GEARS, HYPER_KILLS, HYPER_TIME, GADGET_USES, GADG
 import { TREES, canBuy } from './trees.js';
 import { P, save, addXp, perk, recordResult, mapState, xpForLevel, unlockCost } from './progress.js';
 import { closeTopOverlay, backToBattleTab, initMenu, renderMenu, selectMenuMap, starsHtml, openChest, applySettings } from './ui.js';
-import { uiIcon, turretIcon, enemyIcon, abilityIcon, coinIcon, trophyIcon, chestIcon, gadgetIcon, hyperIcon, traitIcon, gearIcon } from './icons.js';
+import { uiIcon, navIcon, turretIcon, enemyIcon, abilityIcon, coinIcon, trophyIcon, chestIcon, gadgetIcon, hyperIcon, traitIcon, gearIcon } from './icons.js';
 const chestIconHtml = (k) => chestIcon(k, { wood: '#a8743a', iron: '#9aa6b2', gold: '#ffc62e', epic: '#b46bff' }[k]);
 import { ensureMeta, levelBonus, tlevel, skinOf, questProgress, matchRewards, equippedPowers, deckOf, abilityPower, abilityCdMult } from './meta.js';
 import { renderTree } from './treeview.js';
@@ -233,7 +233,7 @@ const G = {
   levelStart: 1,
   menuAngle: 0,
   combo: 0,
-  stats: { shots: 0, hits: 0, weak: 0, bestCombo: 0 },
+  stats: { shots: 0, hits: 0, weak: 0, bestCombo: 0, manual: 0, priority: 0 },
   cd: { strike: 0, emp: 0, repair: 0, freeze: 0 },
   targeting: null,
   tut: -1,
@@ -336,8 +336,8 @@ function resetGame(mode) {
     gold: CFG.startGold + (G.map.startBonus || 0) + 60 * (G.map.roads.length - 1) + 25 * G.map.intro + 30 * perk('gold'), maxHp: CFG.baseHp + 25 * perk('armor'),
     heat: 0, overheated: false, fireHeld: false, fireCd: 0, spread: 0, shake: 0,
     paused: false, speed: 1, kills: 0, xpEarned: 0, levelStart: P.level, combo: 0,
-    stats: { shots: 0, hits: 0, weak: 0, bestCombo: 0 }, cd: { strike: 0, emp: 0, repair: 0, freeze: 0 }, targeting: null,
-    seen: new Set(),
+    stats: { shots: 0, hits: 0, weak: 0, bestCombo: 0, manual: 0, priority: 0 }, cd: { strike: 0, emp: 0, repair: 0, freeze: 0 }, targeting: null,
+    seen: new Set(), linkTold: 0,
   });
   G.baseHp = G.maxHp;
   G.deck = deckOf();
@@ -497,7 +497,27 @@ function fpvFov(t) {
   return Math.min(v, 88);
 }
 
+let sheetShift = 0;
+/** An open panel covers the bottom of the map: slide the picture up so the chosen spot stays visible. */
+function shiftForSheet(dt) {
+  let want = 0;
+  if (G.view === 'TOP' && document.body.classList.contains('sheet-open') && G.sheet?.plot) {
+    const card = $(G.sheet.kind === 'build' ? 'build-card' : 'turret-card');
+    const free = innerHeight - card.getBoundingClientRect().height - 16;
+    _proj.copy(G.sheet.plot.pos).setY(1).project(camera);
+    const y = (1 - _proj.y) / 2 * viewH() + sheetShift;       // where the plot is without the shift
+    want = Math.max(0, y - Math.max(70, free - 46));
+  }
+  sheetShift += (want - sheetShift) * Math.min(1, dt * 9);
+  if (Math.abs(want - sheetShift) < 0.5) sheetShift = want;
+  if (sheetShift > 0) camera.setViewOffset(viewW(), viewH(), 0, sheetShift, viewW(), viewH());
+  else if (camera.view?.enabled) camera.clearViewOffset();
+}
 function updateCamera(dt) {
+  cameraPose(dt);
+  shiftForSheet(dt);
+}
+function cameraPose(dt) {
   if (G.view === 'MENU') {
     G.menuAngle += dt * 0.06;
     const r = 58;
@@ -633,6 +653,8 @@ function enterFPV(turret) {
   $('fpv-name').textContent = TURRETS[turret.type].name.toUpperCase();
   sfx('whoosh');
   updateFpvButtons();
+  const link = Math.round((fireLink() - 1) * 100);
+  if (link >= 12 && link > (G.linkTold || 0) + 20) { G.linkTold = link; banner(`FIRE LINK +${link}%`, 'Every turret you build makes your own gun stronger', { quiet: true }); }
   coachEvent('fpv');
   emit('fpv', { type: turret.type });
 }
@@ -760,6 +782,7 @@ function startWave() {
   G.state = STATE.WAVE;
   for (const t of G.turrets) t.prepInvest = 0;
   G.queue = G.nextQueue || buildWave(G.wave);
+  pickPriority(G.queue);
   G.spawnTimer = 0.4;
   prepareNextWave();
   banner(`WAVE ${G.wave}`, isBossWave(G.wave) ? 'Boss incoming' : '');
@@ -1013,7 +1036,8 @@ function hitEnemy(e, base, { st = NO_STATS, manual = false, weak = false, zone =
   const rm = run.active ? run.mods : null;
   if (zone === 'head' && G.rules.head !== 1) dmg *= G.rules.head / HEADSHOT_MULT;
   else if (manual && zone !== 'head') dmg *= G.rules.body;
-  if (manual) dmg *= G.rules.manual * (rm ? rm.manual : 1) * (G.ventBuff > 0 ? 1.25 : 1);
+  if (e.priority && !manual && st.owner) dmg *= PRIORITY_AUTO;
+  if (manual) dmg *= fireLink() * G.rules.manual * (rm ? rm.manual : 1) * (G.ventBuff > 0 ? 1.25 : 1);
   if (rm) {
     dmg *= rm.dmg;
     if (zone === 'head' && rm.head) dmg *= 1 + rm.head / HEADSHOT_MULT;
@@ -1127,6 +1151,11 @@ function killEnemy(e, point, st, manual) {
   let reward = Math.round(e.def.reward * (1 + 0.1 * perk('bounty'))) + (st?.bounty || 0);
   if (manual && G.combo >= 10) reward = Math.round(reward * 1.2);
   if (G.goldRushT > 0) reward *= 2;
+  if (manual) G.stats.manual++;
+  if (e.priority) {
+    reward *= manual ? 4 : 2;
+    if (manual) { G.stats.priority++; banner('PRIORITY TARGET DOWN', `+${PRIORITY_COINS} coins`, { quiet: true }); }
+  }
   reward = Math.round(reward * G.rules.gold * G.rules.killGold * (run.active ? run.mods.gold : 1) * (e.elite ? 2 : 1));
   const owner = st?.owner;
   skill.kill({ type: st?.owner?.type, manual, zone: e.lastZone });
@@ -1269,7 +1298,7 @@ function endGame(won) {
   const res = G.daily
     ? { stars: 0, newStars: 0, starCoins: 0, unlockedMap: null, endlessBest: false }
     : recordResult(G.map.id, G.mode, { won, wave: wavesDone, hpFrac, stars });
-  res.meta = matchRewards({ won, stars, waves: wavesDone, mapIndex: MAPS.indexOf(G.map), kills: G.kills, mode: G.mode });
+  res.meta = matchRewards({ won, stars, waves: wavesDone, mapIndex: MAPS.indexOf(G.map), kills: G.kills, mode: G.mode, manual: G.stats.manual, priority: G.stats.priority });
   setCoach(null);
   save();
   G.lastRes = res;
@@ -2688,6 +2717,8 @@ function renderBuildOptions() {
   const box = $('build-options');
   box.innerHTML = '';
   box.dataset.n = (G.deck || deckOf()).length;
+  // warn before gold goes into a gun that cannot touch what is coming
+  const airNext = [...(G.queue || []), ...(G.state === STATE.WAVE ? [] : G.nextQueue || [])].some((q) => ENEMIES[q.type].air);
   for (const id of G.deck || deckOf()) {
     const d = TURRETS[id];
     const locked = !P.unlocked[id] || !allowedType(id);
@@ -2695,7 +2726,7 @@ function renderBuildOptions() {
     b.className = `opt${G.buildType === id ? ' sel' : ''}${locked ? ' locked' : ''}`;
     b.dataset.type = id;
     const pic = turretPortrait(id, skinOf(id));
-    b.innerHTML = `<div class="t-icon">${pic ? `<img src="${pic}" alt="">` : turretIcon(id)}</div><div class="o-name">${d.name}</div><div class="o-cost">${locked ? uiIcon('lock') : `<span class="ico gold sm"></span>${buildCost(id)}`}</div>`;
+    b.innerHTML = `<div class="t-icon">${pic ? `<img src="${pic}" alt="">` : turretIcon(id)}</div><div class="o-name">${d.name}</div><div class="o-cost">${locked ? uiIcon('lock') : `<span class="ico gold sm"></span>${buildCost(id)}`}</div>${airNext && d.groundOnly ? '<span class="o-warn">NO AIR</span>' : ''}`;
     b.addEventListener('click', () => { G.buildType = id; renderBuildOptions(); });
     box.append(b);
   }
@@ -2708,7 +2739,7 @@ function refreshBuildCard() {
     ? `${d.name}: not allowed in today's challenge.`
     : locked
     ? `${d.name}: ${d.desc} Unlock it in the Armory for ${unlockCost(G.buildType)} coins or find its card in a chest.`
-    : `${d.name}: ${d.desc} Range ${d.range} m.${AURAS[G.buildType] ? ` Aura ${AURAS[G.buildType].name}: ${AURAS[G.buildType].text} for turrets within ${AURAS[G.buildType].r} m.` : ''}`);
+    : `${d.name} · ${d.desc} · Range ${d.range} m${AURAS[G.buildType] ? ` · Aura ${AURAS[G.buildType].name}: ${AURAS[G.buildType].text} for turrets within ${AURAS[G.buildType].r} m.` : ''}`);
   const btn = $('build-confirm');
   const cost = buildCost(G.buildType);
   btn.disabled = locked || G.gold < cost;
@@ -3173,7 +3204,7 @@ on('p-resume', () => pauseGame(false));
 on('p-restart', () => startMap(G.map.id, G.launchMode, G.hard));
 on('p-quit', () => showMenu());
 on('r-menu', () => showMenu());
-on('r-chest', (ev) => { const b = ev.currentTarget; openChest(b.dataset.kind); b.style.display = 'none'; });
+on('priority', () => controlPriority());
 on('r-retry', () => startMap(G.map.id, G.launchMode, G.hard));
 on('r-next', () => {
   const idx = MAPS.findIndex((m) => m.id === G.map.id);
@@ -3325,48 +3356,55 @@ function pauseGame(p) {
   }
 }
 function showResults(won, wavesDone, res) {
-  $('r-kicker').textContent = `${G.map.name.toUpperCase()} · ${G.daily ? 'DAILY CHALLENGE' : G.mode === 'endless' ? 'ENDLESS' : G.hard ? 'CAMPAIGN · HARD' : 'CAMPAIGN'}`;
-  $('r-title').textContent = G.mode === 'endless' ? `WAVE ${wavesDone}` : won ? 'VICTORY' : 'BASE DESTROYED';
-  $('r-stars').innerHTML = won && G.mode !== 'endless' ? starsHtml(res.stars) : '';
-  const s = G.stats;
-  const acc = s.shots ? `${Math.round((s.hits / s.shots) * 100)}% (${s.hits}/${s.shots})` : '—';
-  const lines = [
-    ['Waves survived', G.mode === 'endless' ? wavesDone : `${wavesDone} / ${mapWaves()}`],
-    ['Hostiles destroyed', G.kills],
-    ['Base HP left', `${G.baseHp} / ${G.maxHp}`],
-    ['Manual accuracy', acc],
-    ['Weak-point hits · best combo', `${s.weak} · ${s.bestCombo}×`],
-    ['XP earned', `+${Math.round(G.xpEarned)}`],
-    ['Commander level', P.level > G.levelStart ? `${G.levelStart} → ${P.level}` : `${P.level} (${P.xp}/${xpForLevel(P.level)} XP)`],
-  ];
-  const sk = G.skillRes;
-  if (sk?.avgGrade) lines.splice(1, 0, ['Average wave grade', sk.avgGrade]);
-  if (G.runPicked?.length) lines.push(['Run upgrades', G.runPicked.map((id) => run.cardName(id)).join(', ')]);
+  const endless = G.mode === 'endless', s = G.stats, sk = G.skillRes, m = res.meta;
+  const first = !$('result').classList.contains('show');
+  $('r-kicker').textContent = `${G.map.name.toUpperCase()} · ${G.daily ? 'DAILY CHALLENGE' : endless ? 'ENDLESS' : G.hard ? 'CAMPAIGN · HARD' : 'CAMPAIGN'}`;
+  $('r-title').textContent = endless ? `WAVE ${wavesDone}` : won ? 'VICTORY' : 'BASE DESTROYED';
+  $('result').classList.toggle('lost', !won && !endless);
+  const hpOk = G.baseHp / G.maxHp >= 0.5;
+  // each star says what it is for, so a missing one is a goal and not a riddle
+  const goals = G.daily || endless ? [] : [[won, 'Win the battle'], [won && hpOk, 'Keep half of the base health'], [res.stars >= 3 || (won && hpOk && sk?.done), sk?.challenge || '']];
+  $('r-stars').innerHTML = goals.map(([ok]) => `<span class="${ok ? 'on' : ''}">★</span>`).join('');
+  $('r-goals').innerHTML = goals.map(([ok, text]) => `<li class="${ok ? 'done' : ''}"><i>${ok ? '✓' : ''}</i><span>${text}</span></li>`).join('')
+    + (endless ? `<li class="${res.endlessBest ? 'done' : ''}"><i>${res.endlessBest ? '✓' : ''}</i><span>${res.endlessBest ? 'New endless record' : 'Beat your record to move up'}</span></li>` : '')
+    + (won || endless ? '' : `<li><i></i><span>${lossTip()}</span></li>`);
   const levelUps = P.level - G.levelStart;
-  const bonusCoins = levelUps * 120 + (res.starCoins || 0);
-  const hl = [];
-  if (sk && G.launchMode === 'campaign' && won) hl.push([sk.done ? '3rd star challenge ✓' : '3rd star challenge', sk.challenge]);
-  if (G.daily) hl.push(['Daily score', G.dailyRes ? `${sk.score}${G.dailyRes.official ? ' · official' : ' · practice'}${G.dailyRes.rank ? ` · rank #${G.dailyRes.rank}` : ''}` : `${sk.score} · sending…`]);
-  const m = res.meta;
-  hl.push(['Trophies', `${m.trophies >= 0 ? '+' : ''}${m.trophies} ${trophyIcon()}`]);
-  hl.push(['Coins', `+${m.coins} ${coinIcon()}`]);
-  hl.push(['Battle Pass XP', `+${m.passXp}`]);
-  if (bonusCoins > 0) hl.push([levelUps > 0 ? 'Level-up + star coins' : 'Star coins', `+${bonusCoins} ${coinIcon()}`]);
-  if (res.newStars > 0) hl.push(['New stars', `+${res.newStars} ★`]);
-  if (res.unlockedMap) hl.push(['Map unlocked', res.unlockedMap.name]);
-  if (res.endlessBest) hl.push(['New endless record', `wave ${wavesDone}`]);
-  $('r-lines').innerHTML = lines.map(([a, b]) => `<div class="r-line"><span>${a}</span><b>${b}</b></div>`).join('')
-    + hl.map(([a, b]) => `<div class="r-line hl"><span>${a}</span><b>${b}</b></div>`).join('');
-  const idx = MAPS.findIndex((m) => m.id === G.map.id);
-  const next = MAPS[idx + 1];
-  $('r-next').style.display = won && next && mapState(next.id).unlocked && G.mode !== 'endless' ? '' : 'none';
-  const chestBtn = $('r-chest');
-  chestBtn.style.display = 'none';
-  const note = $('r-chestnote');
-  note.innerHTML = !m.chest ? '' : m.slot >= 0
-    ? `<span class="rchip chest">${chestIconHtml(m.chest)}</span><span><b>${m.chest.toUpperCase()} CHEST</b> added to slot ${m.slot + 1} — open it from the Battle screen when it unlocks.</span>`
-    : `<span>Chest slots are full — converted to <b>+${m.overflow} coins</b>.</span>`;
-  $('result').classList.add('show');
+  const bonus = levelUps * 120 + (res.starCoins || 0);
+  const tile = (art, val, label, cls = '') => `<div class="rw ${cls}"><div class="rw-art">${art}</div><b>${val}</b><small>${label}</small></div>`;
+  const tiles = [tile(coinIcon(), `+${m.coins - m.gunner + bonus}`, levelUps > 0 ? 'Coins with level-up' : 'Coins'),
+    m.gunner ? tile(navIcon('target'), `+${m.gunner}`, 'Gunner bonus', 'gun') : '',
+    tile(trophyIcon(), `${m.trophies >= 0 ? '+' : ''}${m.trophies}`, 'Trophies', m.trophies < 0 ? 'neg' : ''),
+    tile(navIcon('pass'), `+${m.passXp}`, 'Pass XP'),
+    m.chest ? tile(chestIconHtml(m.chest), m.slot >= 0 ? `Slot ${m.slot + 1}` : `+${m.overflow}`, m.slot >= 0 ? `${m.chest[0].toUpperCase()}${m.chest.slice(1)} chest` : 'Slots full: coins', 'chest') : ''];
+  $('r-tiles').innerHTML = tiles.join('');
+  const share = G.kills ? Math.round((s.manual / G.kills) * 100) : 0;
+  $('r-gun').innerHTML = `<div class="r-share"><i style="width:${share}%"></i></div><span>${s.manual
+    ? `You shot <b>${s.manual}</b> of ${G.kills} enemies yourself${s.priority ? ` · priority targets <b>${s.priority}</b>` : ''}`
+    : 'Enemies you shoot down yourself pay extra coins. Take control of a turret!'}</span>`;
+  const lines = [
+    ['Waves survived', endless ? wavesDone : `${wavesDone} / ${mapWaves()}`],
+    ['Base health', `${G.baseHp} / ${G.maxHp}`],
+    ['Manual accuracy', s.shots ? `${Math.round((s.hits / s.shots) * 100)}%` : '—'],
+    ['Weak-point hits', s.weak],
+    ['Best combo', `${s.bestCombo}×`],
+    ['Commander level', levelUps > 0 ? `${G.levelStart} → ${P.level}` : `${P.level} (${P.xp}/${xpForLevel(P.level)} XP)`],
+  ];
+  if (sk?.avgGrade) lines.unshift(['Average wave grade', sk.avgGrade]);
+  if (G.runPicked?.length) lines.push(['Run upgrades', G.runPicked.map((id) => run.cardName(id)).join(', ')]);
+  if (G.daily) lines.unshift(['Daily score', G.dailyRes ? `${sk.score}${G.dailyRes.official ? ' · official' : ' · practice'}${G.dailyRes.rank ? ` · rank #${G.dailyRes.rank}` : ''}` : `${sk.score} · sending…`]);
+  if (res.unlockedMap) lines.unshift(['Map unlocked', res.unlockedMap.name]);
+  $('r-lines').innerHTML = lines.map(([a, b]) => `<div class="r-line"><span>${a}</span><b>${b}</b></div>`).join('');
+  const next = MAPS[MAPS.findIndex((x) => x.id === G.map.id) + 1];
+  const canNext = won && next && mapState(next.id).unlocked && !endless;
+  $('r-next').style.display = canNext ? '' : 'none';
+  $('r-retry').classList.toggle('primary', !canNext);
+  if (first) $('result').classList.add('show');
+}
+/** One concrete thing to try after a defeat. */
+function lossTip() {
+  if (!G.stats.manual) return 'Tip: tap a turret and take control. Your own shots hit much harder.';
+  if (G.turrets.some((t) => upgradesOf(t) === 0)) return 'Tip: upgrade the turrets you have before building more.';
+  return 'Tip: level your turrets up in the Armory and bring a different deck.';
 }
 
 army.init({
@@ -3418,6 +3456,7 @@ function update(dt) {
       if (G.spawnTimer <= 0) {
         const next = G.queue.shift();
         spawnEnemy(next.type);
+        if (next.priority) markPriority(G.enemies[G.enemies.length - 1]);
         G.spawnTimer = next.gap;
       }
     }
@@ -3509,7 +3548,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
 // Debug / automated-test handle
 window.__game = {
   G, P, STATE, camera, startWave, endGame, buildTurret, buyUpgrade, sellTurret, enterFPV, exitFPV, startMap, showMenu, nextTurret,
-  useAbility, callStrike, castAt, openTurretCard, statsFor, renderAbilities, useGadget, activateHyper, spawnEnemy,
+  useAbility, callStrike, castAt, openTurretCard, statsFor, renderAbilities, useGadget, activateHyper, spawnEnemy, markPriority,
   /** tests: from the bunker straight to the map table (tactical view) */
   mapTable() { if (G.view === 'BUNKER') { document.body.classList.remove('bunker'); G.view = 'TO_TOP'; G.trans = snapshotTrans(); } },
   /** tests: stand 1.6 m in front of a bunker station looking at it, or use it */
@@ -3842,6 +3881,7 @@ ringMesh.renderOrder = 2;
 scene.add(ringMesh);
 const _rm = new THREE.Matrix4();
 function enemyClassColor(e) {
+  if (e.priority) return PRIORITY_COLOR;
   if (e.elite) return e.elite.color;
   if (e.type === 'boss') return '#ff3355';
   if (e.def.heal) return '#3ee07a';
@@ -4216,7 +4256,81 @@ function bossMechanic(e, dt) {
     e.wasBuried = e.buried;
   }
 }
+/* ================================================================ Priority targets
+   Every third wave one strong enemy arrives behind heavy plating: automatic fire barely scratches it,
+   a gunner's shots go through. It is the reason to climb into a turret. */
+const PRIORITY_AUTO = 0.15, PRIORITY_COINS = 15, PRIORITY_COLOR = '#ffb52e';
+function pickPriority(queue) {
+  const map = MAPS.indexOf(G.map);
+  const every = 3;
+  if (G.wave < 3 || G.wave % every || G.tut >= 0) return;
+  // something every turret can hit, not a boss and not the very first one through the gate
+  const ok = queue.filter((q, i) => { const d = ENEMIES[q.type]; return i > 0 && q.type !== 'boss' && !d.air && !d.cloak && !d.mirror && !d.naval && q.type !== 'burrower' && q.type !== 'mini'; });
+  ok.sort((a, b) => ENEMIES[b.type].hp - ENEMIES[a.type].hp);
+  if (ok[0]) ok[0].priority = true;
+  if (map >= 8 && G.wave >= 12 && ok[3]) ok[3].priority = true;
+}
+/** Every other turret on the map feeds the gun you hold: +6 % damage each, up to +75 %. */
+const fireLink = () => 1 + Math.min(0.75, 0.06 * Math.max(0, G.turrets.length - 1));
+let priorityTex = null;
+function markPriority(e) {
+  if (!e?.alive) return;
+  e.priority = true;
+  e.maxHp = e.hp = Math.round(Math.max(e.hp * 1.3, 130 * e.hpMult));
+  e.speedMult *= 0.85;
+  if (!priorityTex) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const x = c.getContext('2d');
+    x.translate(32, 32);
+    x.rotate(Math.PI / 4);
+    x.strokeStyle = '#1a1206'; x.lineWidth = 12; x.strokeRect(-15, -15, 30, 30);
+    x.strokeStyle = PRIORITY_COLOR; x.lineWidth = 6; x.strokeRect(-15, -15, 30, 30);
+    x.fillStyle = PRIORITY_COLOR; x.fillRect(-5, -5, 10, 10);
+    priorityTex = new THREE.CanvasTexture(c);
+    priorityTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  // seen through hills and wrecks, so a gunner always knows where to turn
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: priorityTex, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, fog: false, sizeAttenuation: false }));
+  m.scale.setScalar(0.05);
+  m.renderOrder = 20;
+  m.position.y = e.def.barY + 0.9;
+  e.group.add(m);
+  if (G.view === 'FPV' || G.view === 'TO_FPV') banner('PRIORITY TARGET', 'Turrets barely scratch it. Take it down yourself!', { quiet: true });
+  sfx('wave');
+}
+const priorityAlive = () => G.enemies.find((e) => e.alive && e.priority);
+/** The turret that gets the target in range first; you land in it already facing the target. */
+function controlPriority() {
+  const e = priorityAlive();
+  if (!e) return;
+  let best = null, score = Infinity;
+  for (const t of G.turrets) {
+    if (TURRETS[t.type].kind === 'deploy') continue;
+    const range = t.stats.range;
+    let wait = 999;
+    for (let k = 0; k <= 30; k += 3) {
+      e.path.sample(Math.min(e.path.length, e.s + k), _p, _t);
+      const d = Math.hypot(_p.x - t.plot.pos.x, _p.z - t.plot.pos.z);
+      if (d < range && d > (TURRETS[t.type].minRange || 0)) { wait = k; break; }
+    }
+    const m = TURRETS[t.type].manual;
+    const v = wait - Math.min(12, (m.damage * (m.pellets || 1)) / m.interval / 10);
+    if (v < score) { score = v; best = t; }
+  }
+  if (!best) { floatyScreen('BUILD A TURRET FIRST', 'miss'); return; }
+  best.yaw = Math.atan2(e.center.x - best.plot.pos.x, e.center.z - best.plot.pos.z);
+  enterFPV(best);
+}
+let priorityShown = false;
+function updatePriorityPrompt() {
+  const show = G.view === 'TOP' && G.state === STATE.WAVE && !G.targeting && !!priorityAlive() && !document.body.classList.contains('sheet-open');
+  if (show === priorityShown) return;
+  priorityShown = show;
+  $('priority').classList.toggle('show', show);
+}
 function updateBossBar() {
+  updatePriorityPrompt();
   const bar = $('bossbar');
   const boss = G.view !== 'MENU' && inGame() ? G.enemies.find((o) => o.alive && o.type === 'boss' && o.bossName) : null;
   bar.classList.toggle('show', !!boss);

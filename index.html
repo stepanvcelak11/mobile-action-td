@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="menu.css">
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="meta.css">
+  <link rel="stylesheet" href="battle.css">
   <link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -115,6 +116,8 @@
     <div id="hint">Tap a + pad to build · tap a turret to control or upgrade it</div>
     <button id="start-wave" class="btn primary">START WAVE 1</button>
   </div>
+
+  <button id="priority"><i></i><span><b>PRIORITY TARGET</b><small>Turrets barely scratch it</small></span><em>TAKE CONTROL</em></button>
 
   <div id="quick" role="menu">
     <div id="qm-name"></div>
@@ -241,13 +244,18 @@
   <!-- Results -->
   <div id="result" class="screen">
     <div class="panel">
-      <div class="kicker" id="r-kicker">MISSION REPORT</div>
-      <h1 id="r-title">VICTORY</h1>
-      <div id="r-stars" class="stars big"></div>
-      <div id="r-lines" class="r-lines"></div>
-      <div id="r-chestnote" class="r-chestnote"></div>
-      <div class="r-actions">
-        <button id="r-chest" class="btn primary chest-open" style="display:none">OPEN CHEST</button>
+      <div class="r-cols">
+        <div class="r-left">
+          <div class="kicker" id="r-kicker">MISSION REPORT</div>
+          <h1 id="r-title">VICTORY</h1>
+          <div id="r-stars" class="stars big"></div>
+          <ul id="r-goals"></ul>
+        </div>
+        <div class="r-right">
+          <div id="r-tiles"></div>
+          <div id="r-gun"></div>
+          <div id="r-lines" class="r-lines"></div>
+        </div>
       </div>
       <div class="r-actions">
         <button id="r-menu" class="btn ghost">MENU</button>

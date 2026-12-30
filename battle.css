@@ -1,0 +1,55 @@
+/* Battle: priority target call, compact panels and the result screen. Loaded last. */
+#priority { position: fixed; z-index: 12; left: 50%; top: calc(54px + var(--sat)); display: none; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 12px; border: 2px solid #ffb52e; background: rgba(24, 18, 8, 0.94); color: #fff; font-family: inherit; text-align: left; cursor: pointer; transform: translateX(-50%); white-space: nowrap; }
+body.ingame #priority.show { display: flex; animation: prioIn 0.25s ease-out, prioGlow 1.2s ease-in-out 0.25s infinite; }
+#priority i { width: 14px; height: 14px; border: 3px solid #ffb52e; transform: rotate(45deg); }
+#priority b { display: block; font: 700 16px/1.1 var(--display), sans-serif; letter-spacing: 0.04em; color: #ffc75c; }
+#priority small { font-size: 12px; color: #d5dbe1; }
+#priority em { padding: 9px 14px; border-radius: 8px; background: linear-gradient(180deg, #ffc65a, #ff9f1c); color: #221300; font: 700 16px var(--display), sans-serif; }
+@keyframes prioIn { from { opacity: 0; transform: translate(-50%, -14px); } }
+@keyframes prioGlow { 50% { box-shadow: 0 0 22px rgba(255, 181, 46, 0.6); } }
+body.boss-on #priority { top: calc(108px + var(--sat)); }
+body:has(#priority.show) #coach { display: none; }
+
+.opt { position: relative; }
+.o-warn { position: absolute; left: 4px; top: 4px; padding: 2px 5px; border-radius: 5px; background: #ff5548; color: #fff; font: 700 10px var(--display), sans-serif; }
+
+/* result */
+#result .panel { padding: 16px 20px 14px; width: min(780px, 100%); max-width: 780px; box-sizing: border-box; }
+.r-cols { display: grid; grid-template-columns: 0.8fr 1.2fr; gap: 26px; text-align: left; }
+.r-left { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+#result .r-left .kicker { text-align: left; } #r-title { margin: 0; font-size: 44px; line-height: 1; color: #ffc75c; } #result.lost #r-title { color: #ff8a7a; font-size: 36px; }
+#r-stars { justify-content: flex-start; margin: 8px 0 10px; } #r-stars:empty { display: none; } #r-stars.big { font-size: 46px; }
+#r-goals { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; color: #aab3bd; }
+#r-goals li { display: flex; gap: 8px; align-items: flex-start; line-height: 1.3; } #r-goals li.done { color: #fff; }
+#r-goals i { flex: none; width: 17px; height: 17px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, 0.25); font-style: normal; font-size: 12px; font-weight: 900; line-height: 16px; text-align: center; color: #10151c; } #r-goals .done i { background: #6fdc8c; border-color: transparent; }
+#r-goals i:has(+ span:empty) { display: none; }
+#r-tiles { display: flex; gap: 8px; }
+.rw { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 3px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.05); text-align: center; animation: rwIn 0.35s cubic-bezier(.2, 1.4, .4, 1) both; }
+.rw:nth-child(2) { animation-delay: 0.1s; } .rw:nth-child(3) { animation-delay: 0.2s; } .rw:nth-child(4) { animation-delay: 0.3s; } .rw:nth-child(5) { animation-delay: 0.4s; }
+@keyframes rwIn { from { opacity: 0; transform: translateY(14px) scale(0.9); } }
+.rw-art { height: 40px; display: grid; place-items: center; } .rw-art svg { width: 38px; height: 38px; }
+.rw b { font: 700 19px var(--display), sans-serif; } .rw small { font-size: 11px; line-height: 1.15; color: #aab3bd; }
+.rw.gun { border-color: rgba(255, 181, 46, 0.6); background: rgba(255, 181, 46, 0.12); } .rw.neg b { color: #ff8a7a; }
+#r-gun { margin: 10px 0 8px; font-size: 13px; color: #d5dbe1; } #r-gun b { color: #ffc75c; }
+.r-share { height: 7px; margin-bottom: 5px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); overflow: hidden; } .r-share i { display: block; height: 100%; background: #ffb52e; }
+#result .r-lines { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; margin: 0; max-width: none; } #result .r-line { padding: 4px 0; font-size: 12.5px; } #result .r-line span { color: #aab3bd; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  /* build: cards on top, description and the button share one row */
+  #build-card.open { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; width: min(640px, calc(100vw - 16px)); }
+  #build-card .sheet-head { position: absolute; right: 6px; top: 6px; z-index: 2; } #build-card .sheet-title { display: none; }
+  #build-card .opts { grid-column: 1 / 3; margin: 0 40px 6px 0; } #build-card .opt { padding: 3px 2px 4px; } #build-card .opt .t-icon { height: 42px; } #build-card .o-name { min-height: 0; font-size: 12px; white-space: nowrap; }
+  #build-card .sheet-sub { margin: 0; } #build-card .actions { margin: 0; } #build-card .actions .btn { min-width: 210px; padding-top: 10px; padding-bottom: 10px; }
+  /* upgrades: name, chosen upgrade and actions on the left, the tree on the right */
+  .tree-sheet.open { grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); grid-template-rows: auto auto 1fr auto; gap: 7px 14px; }
+  .tree-sheet .ts-left, .tree-sheet #tree { display: contents; }
+  .tree-sheet .sheet-head { grid-area: 1 / 1; } .tree-sheet .tinfo { grid-area: 2 / 1; margin: 0; } .tree-sheet .tc-powers { grid-area: 3 / 1; margin: 0; align-content: start; } .tree-sheet .actions { grid-area: 4 / 1; margin: 0; }
+  .tree-sheet .tgraph { grid-area: 1 / 2 / 5 / 3; width: 100%; height: 184px; margin: 26px 0 0; } 
+  .tree-sheet .tc-powers { flex-wrap: nowrap; overflow-x: auto; } body[data-theme="dark"] .tree-sheet .pw { flex: 0 1 auto; flex-direction: row; padding: 4px 10px 4px 4px; text-align: left; } .tree-sheet .pw-none { display: none; }
+  .tree-sheet #tc-control { flex: 1.6; font-size: 16px; }
+  .r-cols { gap: 20px; } #r-title { font-size: 36px; } #result.lost #r-title { font-size: 29px; } #r-stars.big { font-size: 38px; margin: 4px 0 6px; }
+}
+@media (orientation: landscape) and (max-height: 520px) { .tree-sheet .tlabel { margin-top: -4px; } .tree-sheet .tlabel.l1, .tree-sheet .tlabel.l2 { margin-top: 3px; } #result .r-line:nth-child(n + 5) { display: none; } #result .panel { padding-top: 12px; } #r-gun { margin: 8px 0 4px; } }
+@media (max-width: 720px) { .r-cols { grid-template-columns: 0.7fr 1.3fr; } }
+@media (prefers-reduced-motion: reduce) { #priority, .rw { animation: none !important; } }
+#result .panel > .r-actions:last-child { margin: 8px -20px -14px; }
