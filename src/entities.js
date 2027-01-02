@@ -652,6 +652,7 @@ function dressRarity(root, yaw, rarity, color, M) {
   }
   // The ring and (legendary) the shards high above share one spinning group = one mesh.
   const spin = new THREE.Group();
+  spin.name = 'orbit';
   root.add(spin);
   deco(spin, new THREE.TorusGeometry(1.62, 0.035, 4, 28), trim, 0, 0.85, 0).rotation.x = Math.PI / 2;
   for (let i = 0; i < 4; i++) {
@@ -724,6 +725,7 @@ function addAccessory(root, yaw, acc, sk) {
   } else if (acc === 'crystals') {
     const cm = new THREE.MeshStandardMaterial({ color: '#bff8ff', emissive: '#3ac8e8', emissiveIntensity: 1.2, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.9, flatShading: true });
     const orbit = new THREE.Group();
+    orbit.name = 'orbit';
     orbit.position.y = 2.1;
     root.add(orbit);
     for (let i = 0; i < 3; i++) {

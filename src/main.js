@@ -482,6 +482,7 @@ function applyTopPose() {
 const _anchorPos = new V3();
 const _anchorQuat = new THREE.Quaternion();
 function anchorPose(t) {
+  applyTurretPose(t);          // never read a pose with last frame's weapon sway in it: that would shake the camera
   t.root.updateMatrixWorld(true);
   t.camAnchor.getWorldPosition(_anchorPos);
   t.camAnchor.getWorldQuaternion(_anchorQuat);
@@ -494,6 +495,8 @@ function fpvFov(t) {
   let v = Math.max(56, d.fov - (P.settings.cockpit === false ? 8 : 4));
   const aspect = viewW() / viewH();
   if (aspect < 1) v = Math.max(v, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(29)) / aspect)));
+  // wide phones: cap the picture at 96 degrees across, or enemies shrink to dots and the edges stretch
+  else v = Math.min(v, Math.max(44, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(48)) / aspect))));
   return Math.min(v, 88);
 }
 
@@ -515,6 +518,9 @@ function shiftForSheet(dt) {
 }
 function updateCamera(dt) {
   cameraPose(dt);
+  // far from everything the near plane moves out: 20x finer depth, so close surfaces do not flicker
+  const near = G.view === 'MENU' || G.view === 'TOP' ? 1 : 0.05;
+  if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
   shiftForSheet(dt);
 }
 function cameraPose(dt) {
@@ -615,10 +621,12 @@ function weaponSway(dt) {
   const t = G.active;
   if (!t || dt <= 0) return;
   if (SWAY.t !== t) { SWAY.t = t; SWAY.yaw = t.yaw; SWAY.pitch = t.pitch; SWAY.x = SWAY.y = 0; }
-  const k = 1 - Math.exp(-dt * 9), lim = (v) => THREE.MathUtils.clamp(v, -0.05, 0.05);
-  SWAY.x += (lim(shortAngle(t.yaw - SWAY.yaw) / dt * 0.02) - SWAY.x) * k;
-  SWAY.y += (lim((t.pitch - SWAY.pitch) / dt * 0.02) - SWAY.y) * k;
-  SWAY.yaw = t.yaw; SWAY.pitch = t.pitch;
+  // the gun follows a smoothed copy of the aim, so uneven touch events cannot make it jerk
+  const k = 1 - Math.exp(-dt * 14), lim = (v) => 0.03 * Math.tanh(v / 0.12);
+  SWAY.yaw += shortAngle(t.yaw - SWAY.yaw) * k;
+  SWAY.pitch += (t.pitch - SWAY.pitch) * k;
+  SWAY.x = lim(shortAngle(t.yaw - SWAY.yaw));
+  SWAY.y = lim(t.pitch - SWAY.pitch);
   applyTurretPose(t);
   t.pitchG.rotateY(-SWAY.x + Math.sin(G.time * 1.1) * 0.0025);
   t.pitchG.rotateX(SWAY.y + Math.sin(G.time * 1.7) * 0.0025 - G.kick.p * 0.5);
@@ -1538,7 +1546,7 @@ function sellTurret(t) {
 
 function applyTurretPose(t) {
   t.yawG.rotation.y = t.yaw;
-  t.pitchG.rotation.x = -t.pitch;
+  t.pitchG.rotation.set(-t.pitch, 0, 0);   // all three axes: weapon sway tilts y and z too, and that must not add up
   for (const b of t.barrels) b.group.position.z = -b.recoil;
 }
 
@@ -3504,6 +3512,12 @@ function frame(now) {
     updateReadability(raw);
   }
   updateCamera(raw);
+  // shards circling a rare turret would fly right past your eyes: not while you sit inside
+  const inside = G.view === 'FPV' ? G.active : null;
+  for (const t of G.turrets) {
+    if (!t.orbits) { t.orbits = []; t.root.traverse((o) => { if (o.name === 'orbit') t.orbits.push(o); }); }
+    for (const o of t.orbits) o.visible = t !== inside;
+  }
   lodT += raw;
   if (lodT > 0.15) {
     lodT = 0;
@@ -3547,7 +3561,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
 
 // Debug / automated-test handle
 window.__game = {
-  G, P, STATE, camera, startWave, endGame, buildTurret, buyUpgrade, sellTurret, enterFPV, exitFPV, startMap, showMenu, nextTurret,
+  G, P, STATE, camera, renderer, scene, plotsOf: () => world.plots, startWave, endGame, buildTurret, buyUpgrade, sellTurret, enterFPV, exitFPV, startMap, showMenu, nextTurret,
   useAbility, callStrike, castAt, openTurretCard, statsFor, renderAbilities, useGadget, activateHyper, spawnEnemy, markPriority,
   /** tests: from the bunker straight to the map table (tactical view) */
   mapTable() { if (G.view === 'BUNKER') { document.body.classList.remove('bunker'); G.view = 'TO_TOP'; G.trans = snapshotTrans(); } },

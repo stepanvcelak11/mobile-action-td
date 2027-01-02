@@ -42,7 +42,7 @@ img { -webkit-user-drag: none; }
 .btn {
   border: 1px solid var(--panel-border); background: var(--panel); color: var(--text);
   padding: 11px 16px; border-radius: 12px; font-weight: 800; letter-spacing: 0.06em; font-size: 14px;
-  cursor: pointer; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  cursor: pointer;
   transition: transform 0.08s ease, opacity 0.2s ease, background 0.2s ease;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
 }
@@ -60,7 +60,6 @@ img { -webkit-user-drag: none; }
 .icon-btn {
   width: calc(52px * var(--ui)); height: calc(52px * var(--ui)); border-radius: 14px;
   border: 1px solid var(--panel-border); background: var(--panel); color: var(--text);
-  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   font-size: 17px; font-weight: 900; cursor: pointer; padding: 0; line-height: 1;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
@@ -83,7 +82,7 @@ body.ingame #hud, body.layout-edit #hud { display: block; }
 #hud-pills { margin: 0 calc(100px * var(--ui)); display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 .pill {
   display: flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--panel-border);
-  border-radius: 999px; padding: 6px 12px; font-size: 15px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  border-radius: 999px; padding: 6px 12px; font-size: 15px;
   font-variant-numeric: tabular-nums; transition: transform 0.15s ease;
 }
 .pill.bump { transform: scale(1.12); }
@@ -371,7 +370,7 @@ body[data-theme="light"] #menu { background: linear-gradient(180deg, rgba(240, 2
 .menu-note { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 12px 0 0; }
 h3 { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin: 14px 0 8px; }
 h3 small { text-transform: none; letter-spacing: 0; font-weight: 500; margin-left: 6px; }
-.card-panel { background: var(--panel); border: 1px solid var(--panel-border); border-radius: 16px; padding: 10px 12px; margin-bottom: 10px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.card-panel { background: var(--panel); border: 1px solid var(--panel-border); border-radius: 16px; padding: 10px 12px; margin-bottom: 10px; }
 .card-panel h3 { margin-top: 0; }
 .card-panel.gift { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .card-panel.gift h3 { margin: 0 0 2px; color: var(--text); }
@@ -695,7 +694,7 @@ body.layout-edit #hud-pills, body.layout-edit #crosshair { visibility: hidden; }
 
 /* battle tab: loadout + chest slots */
 .play-btn svg { width: 22px; height: 22px; }
-.loadout { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 14px; border: 1px solid var(--panel-border); background: var(--panel); cursor: pointer; color: var(--text); margin-bottom: 6px; align-self: flex-start; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.loadout { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 14px; border: 1px solid var(--panel-border); background: var(--panel); cursor: pointer; color: var(--text); margin-bottom: 6px; align-self: flex-start; }
 .lo-slot { position: relative; width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--ac); background: rgba(13, 17, 23, 0.8); display: flex; align-items: center; justify-content: center; }
 .lo-slot svg { width: 24px; height: 24px; }
 .lo-slot em { position: absolute; right: -5px; top: -5px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--ac); color: #10151c; font-style: normal; font-size: 9.5px; font-weight: 900; line-height: 16px; text-align: center; }
@@ -834,7 +833,7 @@ body.layout-edit #hud-pills, body.layout-edit #crosshair { visibility: hidden; }
 .prem-btn small { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }
 .prem-btn small svg { width: 14px; height: 14px; }
 .prem-on { position: relative; font-weight: 900; color: #ffe27a; letter-spacing: 0.1em; text-shadow: 0 0 10px rgba(255, 200, 60, 0.7); }
-.track-wrap { position: relative; margin-top: 10px; border-radius: 18px; background: var(--panel); border: 1px solid var(--panel-border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: flex; }
+.track-wrap { position: relative; margin-top: 10px; border-radius: 18px; background: var(--panel); border: 1px solid var(--panel-border); display: flex; }
 .track-labels { flex: none; width: 26px; display: flex; flex-direction: column; justify-content: space-around; align-items: center; border-right: 1px solid var(--panel-border); }
 .track-labels span { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 10px; font-weight: 900; letter-spacing: 0.2em; }
 .tl-prem { color: #e8a800; } .tl-free { color: var(--muted); }
@@ -854,7 +853,7 @@ body.layout-edit #hud-pills, body.layout-edit #crosshair { visibility: hidden; }
 .rh-main .kicker { color: #ffe27a; }
 .rh-num { display: block; font-size: 38px; font-weight: 900; line-height: 1; text-shadow: 0 3px 10px rgba(0, 0, 0, 0.5); }
 .rh-main small { color: rgba(255, 255, 255, 0.8); font-size: 11.5px; }
-.road-track { margin-top: 10px; border-radius: 18px; background: var(--panel); border: 1px solid var(--panel-border); padding-top: 12px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); align-items: flex-end; }
+.road-track { margin-top: 10px; border-radius: 18px; background: var(--panel); border: 1px solid var(--panel-border); padding-top: 12px; align-items: flex-end; }
 .rcol { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; }
 .rcol .rtile { margin: 0 5px; }
 .rcol.big .rtile { width: 128px; height: 140px; }
@@ -1116,7 +1115,7 @@ body.newbie .bottomnav [data-tab="shop"], body.newbie .bottomnav [data-tab="pass
 body.newbie .bottomnav .badge { display: none !important; }
 
 /* ------------------------------------------------------------ turret deck */
-.deck-row { display: flex; align-items: center; gap: 4px; padding: 5px 8px; border-radius: 14px; border: 1px solid var(--panel-border); background: var(--panel); cursor: pointer; color: var(--text); margin-bottom: 6px; align-self: flex-start; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); zoom: var(--ui); max-width: 100%; }
+.deck-row { display: flex; align-items: center; gap: 4px; padding: 5px 8px; border-radius: 14px; border: 1px solid var(--panel-border); background: var(--panel); cursor: pointer; color: var(--text); margin-bottom: 6px; align-self: flex-start; zoom: var(--ui); max-width: 100%; }
 .dk-slot { width: 40px; height: 40px; flex: none; border-radius: 10px; border: 2px solid var(--tc); background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--tc) 35%, transparent), rgba(13, 17, 23, 0.8)); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .dk-slot img { width: 118%; height: 118%; object-fit: cover; }
 .dk-slots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 10px 0; }

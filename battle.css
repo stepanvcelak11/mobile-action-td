@@ -53,3 +53,8 @@ body:has(#priority.show) #coach { display: none; }
 @media (max-width: 720px) { .r-cols { grid-template-columns: 0.7fr 1.3fr; } }
 @media (prefers-reduced-motion: reduce) { #priority, .rw { animation: none !important; } }
 #result .panel > .r-actions:last-child { margin: 8px -20px -14px; }
+
+/* Navigation and HUD icons: plain shapes, no CSS filters over the moving 3D picture (they blink on some phones) */
+.bottomnav .nav-ico, .bottomnav button.active .nav-ico, .bottomnav button.center .nav-ico, .bottomnav .nav-ico svg,
+body[data-theme="dark"] .bottomnav button.center:not(.active) .nav-ico, body.newbie .bottomnav [data-tab] { filter: none; }
+.bottomnav, #abilities, #top-ui, #hud, #fpv-ui { isolation: isolate; }

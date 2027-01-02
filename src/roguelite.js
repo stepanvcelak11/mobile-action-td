@@ -59,7 +59,7 @@ function ensureCss() {
   css = true;
   const s = document.createElement('style');
   s.textContent = `
-  #rl-ov{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(5,8,12,.72);backdrop-filter:blur(4px);padding:calc(var(--sat,0px) + 12px) 12px calc(var(--sab,0px) + 12px)}
+  #rl-ov{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(5,8,12,.72);padding:calc(var(--sat,0px) + 12px) 12px calc(var(--sab,0px) + 12px)}
   #rl-ov h2{margin:0 0 4px;text-align:center;font:900 22px/1.1 system-ui,sans-serif;letter-spacing:.08em;color:var(--accent-2,#ffcf5a)}
   #rl-ov p.sub{margin:0 0 14px;text-align:center;color:var(--muted,#9aa);font-weight:600;font-size:13px}
   .rl-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}

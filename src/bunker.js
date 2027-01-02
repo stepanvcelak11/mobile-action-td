@@ -399,13 +399,13 @@ export function buildBunker(world, map, target) {
   box(g, TW + 0.24, 0.12, TD + 0.24, wood, TX, Y + TH - 0.07, TZ);
   box(g, TW - 0.2, 0.5, TD - 0.2, dark, TX, Y + 0.55, TZ);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.14, TH - 0.1, 0.14, steel, TX + sx * (TW / 2 - 0.1), Y + (TH - 0.1) / 2, TZ + sz * (TD / 2 - 0.1));
-  for (const sz of [-1, 1]) box(g, TW + 0.26, 0.03, 0.03, glow('#3aff9a'), TX, Y + TH - 0.005, TZ + sz * (TD / 2 + 0.13));
-  for (const sx of [-1, 1]) box(g, 0.03, 0.03, TD + 0.26, glow('#3aff9a'), TX + sx * (TW / 2 + 0.13), Y + TH - 0.005, TZ);
+  for (const sz of [-1, 1]) box(g, TW + 0.26, 0.03, 0.03, glow('#3aff9a'), TX, Y + TH + 0.005, TZ + sz * (TD / 2 + 0.13));
+  for (const sx of [-1, 1]) box(g, 0.03, 0.03, TD + 0.26, glow('#3aff9a'), TX + sx * (TW / 2 + 0.13), Y + TH + 0.005, TZ);
   const tmap = tableMap(world, map, g, TW, TD);
   const tableTop = new THREE.Mesh(new THREE.PlaneGeometry(TW, TD), new THREE.MeshBasicMaterial({ map: tmap.tex, toneMapped: false }));
   tableTop.rotation.x = -Math.PI / 2;
   tableTop.rotation.z = Math.PI;
-  tableTop.position.set(TX, Y + TH + 0.004, TZ);
+  tableTop.position.set(TX, Y + TH + 0.014, TZ);
   g.add(tableTop);
   keep.add(tableTop);
   addStation('map', 'MAP TABLE — lean over it: build, upgrade, aim abilities', TX, TZ, TH);

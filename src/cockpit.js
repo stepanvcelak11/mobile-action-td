@@ -129,7 +129,6 @@ export function createCockpit(camera) {
       if (k !== key) { key = k; build(s.fov, camera.aspect); }
       // the cabin lags a hair behind the view and jumps with the recoil
       root.position.set(s.sx * 0.22, -s.sy * 0.22 - s.kick * 0.12, s.kick * 0.25);
-      root.rotation.z = s.sx * 0.12;
       // keep the frame on the screen edges while recoil widens the lens
       const f = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(s.fov / 2));
       root.scale.set(f, f, 1);

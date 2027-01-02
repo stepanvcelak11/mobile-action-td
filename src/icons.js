@@ -252,16 +252,16 @@ export function settingsIcon() {
   return '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M20 3h8l1 6 5 2 5-4 6 6-4 5 2 5 6 1v8l-6 1-2 5 4 5-6 6-5-4-5 2-1 6h-8l-1-6-5-2-5 4-6-6 4-5-2-5-6-1v-8l6-1 2-5-4-5 6-6 5 4 5-2z" fill="#c9d2da" stroke="#10151c" stroke-width="2"/><circle cx="24" cy="24" r="7" fill="#10151c"/></svg>';
 }
 
-// colourful bottom-navigation icons
+// Navigation icons: one flat shape in the text colour. No gradients or filters, which some phones drop
+// while the page repaints.
 export function navIcon(name) {
-  const g = (id, a, b) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
   const icons = {
-    shop: `<defs>${g('nv-s', '#7ff0ff', '#2a8ae0')}</defs><path d="M8 16h32l-3 26H11z" fill="url(#nv-s)" stroke="#0a2440" stroke-width="2.5" stroke-linejoin="round"/><path d="M17 18v-5a7 7 0 0114 0v5" fill="none" stroke="#0a2440" stroke-width="3"/><circle cx="24" cy="30" r="5" fill="#ffd24a" stroke="#7a4a00" stroke-width="2"/>`,
-    armory: `<defs>${g('nv-a', '#ffb24d', '#c05a10')}</defs><path d="M10 38h28l-3-8H13z" fill="#5d6773" stroke="#10151c" stroke-width="2.5"/><rect x="14" y="20" width="20" height="11" rx="3" fill="url(#nv-a)" stroke="#10151c" stroke-width="2.5"/><rect x="18" y="5" width="4" height="17" rx="1" fill="#c9d2da" stroke="#10151c" stroke-width="2"/><rect x="26" y="5" width="4" height="17" rx="1" fill="#c9d2da" stroke="#10151c" stroke-width="2"/>`,
-    battle: `<defs>${g('nv-b', '#fff4c0', '#ffb020')}</defs><path d="M8 6l20 20-4 4L4 10zM40 6L20 26l4 4 20-20z" fill="url(#nv-b)" stroke="#3a1d00" stroke-width="2.5" stroke-linejoin="round"/><path d="M10 30l8 8M38 30l-8 8M6 34l6 6M42 34l-6 6" stroke="#3a1d00" stroke-width="4" stroke-linecap="round"/>`,
+    shop: '<path d="M10 17h28l3 25H7z"/><path d="M16 20v-6a8 8 0 0116 0v6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
+    armory: '<path d="M4 15h18v-4h8v4h14v7H30v4H16a8 8 0 01-8-6H4z"/><path d="M14 29h16l4 6H10z"/><path d="M6 38h32v5H6z"/>',
+    battle: '<path d="M6 5l8 2 20 21-5 5L8 13z"/><path d="M42 5l-8 2-9 9.500 5 5L40 13z"/><path d="M20 22.500L14 28l5 5 5.500-6z"/><path d="M7 28l13 13-4 3-5-4-4 4-3-3 4-4-4-5zM41 28L28 41l4 3 5-4 4 4 3-3-4-4 4-5z"/>',
     target: '<circle cx="24" cy="24" r="14" fill="none" stroke="#ffb52e" stroke-width="4"/><path d="M24 3v12M24 33v12M3 24h12M33 24h12" stroke="#ffb52e" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="24" r="3.5" fill="#ff5548"/>',
-    pass: `<defs>${g('nv-p', '#e0b0ff', '#7a2ad0')}</defs><path d="M14 4h20v16l-10 6-10-6z" fill="#ff4a6a" stroke="#3a0a1a" stroke-width="2.5"/><circle cx="24" cy="30" r="13" fill="url(#nv-p)" stroke="#2a0a4a" stroke-width="2.5"/><path d="M24 22l2.5 5.5 6 .5-4.5 4 1.5 6-5.5-3.2-5.5 3.2 1.5-6-4.5-4 6-.5z" fill="#fff4a0"/>`,
-    road: `<defs>${g('nv-r', '#fff0a0', '#e89a10')}</defs><path d="M14 6h20v10a10 10 0 01-20 0z" fill="url(#nv-r)" stroke="#5a3200" stroke-width="2.5"/><path d="M14 9H7c0 6 4 9 8 9M34 9h7c0 6-4 9-8 9" fill="none" stroke="#e89a10" stroke-width="3"/><path d="M24 26v7M15 42h18l-2-9H17z" fill="url(#nv-r)" stroke="#5a3200" stroke-width="2.5"/>`,
+    pass: '<path d="M12 3h9l5 12-8 4zM36 3h-9l-2 5 5 11 1 0z" opacity="0.75"/><path fill-rule="evenodd" d="M24 17a14 14 0 110 28 14 14 0 010-28zm0 5l-2.700 5.800-6.300.8 4.600 4.400-1.200 6.300 5.600-3.100 5.600 3.100-1.200-6.300 4.600-4.400-6.300-.8z"/>',
+    road: '<path d="M13 5h22v4h8c0 9-4 14-10 15a11 11 0 01-6 4v6h6l3 9H12l3-9h6v-6a11 11 0 01-6-4C9 23 5 18 5 9h8zm0 8H9.500c.5 3 1.500 5 3.800 6.300zm22 0v6.300c2.300-1.300 3.300-3.300 3.500-6.300z" fill-rule="evenodd"/>',
   };
-  return `<svg viewBox="0 0 48 48" aria-hidden="true">${icons[name] || ''}</svg>`;
+  return `<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">${icons[name] || ''}</svg>`;
 }

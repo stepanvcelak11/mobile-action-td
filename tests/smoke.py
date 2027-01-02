@@ -114,6 +114,23 @@ def run(p, name, w, h):
     pg.evaluate("document.getElementById('priority').click()")
     pg.wait_for_function(f"{g}.G.view === 'FPV'", timeout=15000)
     check(True, f'{name}: priority target button jumps into a turret')
+    # turning in the cockpit: the camera looks exactly where the gun aims, level, also over many frames
+    bad = pg.evaluate('''async () => {
+      const g = window.__game, t = g.G.active, V = g.camera.position.constructor, d = new V(), r = new V();
+      const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+      let worst = 0;
+      for (let i = 0; i < 40; i++) {
+        t.yaw = wrap(t.yaw + (i % 3) * 0.05);
+        g.G.shake = 0; g.G.kick.p = 0;
+        await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0)));
+        g.camera.getWorldDirection(d); r.set(1, 0, 0).applyQuaternion(g.camera.quaternion);
+        if (i > 2) worst = Math.max(worst, Math.abs(r.y));
+      }
+      await new Promise((ok) => setTimeout(ok, 300));
+      g.camera.getWorldDirection(d);
+      return Math.max(worst, Math.abs(wrap(Math.atan2(d.x, d.z) - t.yaw)));
+    }''')
+    check(bad < 0.01, f'{name}: view stays level and on target while turning ({bad:.3f})')
     info = pg.evaluate(f'{g}.info()')
     check(info['calls'] > 0, f"{name}: rendering ({info['calls']} draw calls)")
 
